@@ -74,6 +74,12 @@ abstract class Ui extends AppCompatActivity {
     boolean isRoot() { return false; }
 
     /** Só em build de depuração: telas alimentadas por dados de exemplo, para conferência visual sem conta. */
+    /** Na demonstração, as telas abertas daqui também ficam em demonstração. */
+    @Override public void startActivity(android.content.Intent i) {
+        if (demo() && i.getComponent() != null && getPackageName().equals(i.getComponent().getPackageName())) i.putExtra("demo", true);
+        super.startActivity(i);
+    }
+
     boolean demo() { return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 && getIntent().getBooleanExtra("demo", false); }
 
     void page(String title) {
@@ -224,7 +230,9 @@ abstract class Ui extends AppCompatActivity {
         RadioGroup g = new RadioGroup(this);
         for (int i = 0; i < labels.length; i++) {
             MaterialRadioButton r = new MaterialRadioButton(this);
-            r.setId(1000 + i);
+            r.setId(View.generateViewId());   // id único por tela: ids repetidos entre grupos confundem a restauração ao recriar
+            r.setTag(i);
+            r.setSaveEnabled(false);          // a seleção vem da configuração, não do estado salvo
             int nl = labels[i].indexOf('\n');
             if (nl < 0) r.setText(labels[i]);
             else {   // segunda linha = descrição, menor e em cor secundária
@@ -236,10 +244,15 @@ abstract class Ui extends AppCompatActivity {
             r.setPadding(r.getPaddingLeft(), dp(10), r.getPaddingRight(), dp(10));
             g.addView(r, new RadioGroup.LayoutParams(MATCH, WRAP));
         }
-        if (selected >= 0) g.check(1000 + selected);
+        if (selected >= 0 && selected < labels.length) g.check(g.getChildAt(selected).getId());
+        g.setSaveEnabled(false);
         return add(g, 4);
     }
-    static int sel(RadioGroup g) { return g.getCheckedRadioButtonId() < 0 ? -1 : g.getCheckedRadioButtonId() - 1000; }
+    static int sel(RadioGroup g) {
+        int id = g.getCheckedRadioButtonId();
+        View v = id < 0 ? null : g.findViewById(id);
+        return v == null || !(v.getTag() instanceof Integer) ? -1 : (Integer) v.getTag();
+    }
 
     /** Linha de lista tocável, com título, subtítulo e seta. */
     View listRow(String title, String sub, View.OnClickListener l) {

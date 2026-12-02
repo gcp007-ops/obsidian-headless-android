@@ -6,9 +6,15 @@ App Android que mantém uma vault do [Obsidian Sync](https://obsidian.md/sync) s
 
 > **Projeto não oficial**, sem vínculo nem endosso da Obsidian. Exige assinatura ativa do Obsidian Sync. O `obsidian-headless` está em beta aberto e tem issues abertas de exclusão de arquivos remotos: faça backup antes de usar.
 
+## Download
+
+APK assinado na [página de releases](https://github.com/gcp007-ops/obsidian-headless-android/releases/latest). Android 11 ou superior, arm64. Interface em inglês e português (escolha em Configurações → Idioma, ou nas configurações de idioma por app do Android 13+).
+
+*Signed APK on the [releases page](https://github.com/gcp007-ops/obsidian-headless-android/releases/latest). Android 11+, arm64. The app is available in English and Portuguese (Settings → Language, or Android 13+ per-app language settings).*
+
 ## Estado
 
-MVP funcionando, em uso diário num Galaxy Tab S9 Ultra (Android 16). Sem release assinada ainda: compile o APK como abaixo.
+MVP funcionando, em uso diário num Galaxy Tab S9 Ultra (Android 16).
 
 ## O que o app faz
 
@@ -39,6 +45,8 @@ scripts/fetch-runtime.sh        # baixa os pacotes Termux fixados em runtime.loc
 ./gradlew testDebugUnitTest assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+Release assinada: defina `OBSYNC_KEYSTORE` (caminho do keystore) e `OBSYNC_KEYSTORE_PASSWORD` e rode `./gradlew assembleRelease`. Sem essas variáveis o APK de release sai sem assinatura.
 
 O runtime (Node.js e bibliotecas) vem dos pacotes do Termux, cada um sob a própria licença; os binários não ficam no git. No primeiro uso o app baixa o `obsidian-headless` do npm e confere a integridade.
 
