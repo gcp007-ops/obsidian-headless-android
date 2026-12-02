@@ -13,7 +13,7 @@ public class SettingsActivity extends Ui {
     static final String[][] FILE_TYPES = {{"image", "Imagens"}, {"audio", "Áudio"}, {"video", "Vídeos"}, {"pdf", "PDFs"}, {"unsupported", "Todos os outros tipos"}};
     static final String[][] CONFIGS = {
         {"app", "Configurações principais"}, {"appearance", "Configurações de aparência"}, {"appearance-data", "Temas e snippets"},
-        {"hotkey", "Atalhos de teclado"}, {"core-plugin", "Lista de plugins core ativos"}, {"core-plugin-data", "Configurações dos plugins core"},
+        {"hotkey", "Atalhos de teclado"}, {"core-plugin-data", "Configurações dos plugins core"},
         {"community-plugin", "Lista de plugins da comunidade ativos"}, {"community-plugin-data", "Plugins da comunidade instalados"}};
     static final String[] MODES = {"bidirectional", "pull-only", "mirror-remote"};
     static final String[] CONFLICTS = {"merge", "conflict"};
@@ -84,6 +84,7 @@ public class SettingsActivity extends Ui {
         Set<String> configs = set(cfg.optJSONArray("configs"));
         Map<String, CompoundButton> cfgBoxes = new LinkedHashMap<>();
         for (String[] t : CONFIGS) cfgBoxes.put(t[0], toggle(t[1], configs.contains(t[0])));
+        hint("A lista de plugins core ativos não é sincronizada: ela inclui o próprio Sync do Obsidian, que fica desligado neste aparelho e ligado nos outros.").setPadding(0, dp(8), 0, 0);
         end();
 
         Button save = wide(button("Salvar", v -> {
@@ -98,7 +99,9 @@ public class SettingsActivity extends Ui {
             Set<String> ft = checked(typeBoxes);
             if (!ft.equals(types)) o.put("file-types", String.join(",", ft));
             Set<String> cf = checked(cfgBoxes);
-            if (!cf.equals(configs)) o.put("configs", String.join(",", cf));
+            Set<String> was = new LinkedHashSet<>(configs);
+            was.remove(ConfigCategories.BLOCKED);
+            if (!cf.equals(was)) o.put("configs", String.join(",", cf));
             if (o.isEmpty()) { finish(); return; }
             if (demo()) { alert("Demonstração", "Mudanças: " + o); return; }
             Runnable doSave = () -> work("Gravando…", () -> {

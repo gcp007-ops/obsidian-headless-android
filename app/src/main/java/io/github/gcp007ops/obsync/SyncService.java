@@ -124,6 +124,15 @@ public class SyncService extends Service {
             Ob.setConfig(this, vault, o);
             log("bidirectional sem confirmação: rebaixado para pull-only");
         }
+        List<String> cats = new ArrayList<>();
+        org.json.JSONArray ca = cfg.optJSONArray("configs");
+        if (ca != null) for (int i = 0; i < ca.length(); i++) cats.add(ca.optString(i));
+        String fixed = ConfigCategories.withoutBlocked(cats);
+        if (fixed != null) {
+            Map<String, String> o = new LinkedHashMap<>(); o.put("configs", fixed);
+            Ob.setConfig(this, vault, o);
+            log("categoria core-plugin retirada do sync (levaria o liga/desliga do Sync do Obsidian)");
+        }
         return null;
     }
 
