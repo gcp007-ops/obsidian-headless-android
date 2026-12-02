@@ -80,12 +80,25 @@ public class MainActivity extends Ui {
             end();
         }
 
+        if (KeepAlive.samsung() && !Prefs.keepAliveDone(this)) {
+            card("Manter o sync ativo");
+            hint("A Samsung pode suspender apps em segundo plano por conta própria. Coloque o Obsidian Sync na lista dos que nunca entram em suspensão.");
+            hint(KeepAlive.STEPS).setPadding(0, dp(8), 0, 0);
+            row();
+            button("Abrir Bateria", v -> KeepAlive.open(this));
+            textButton("Já fiz", v -> { Prefs.setKeepAliveDone(this, true); render(); });
+            end();
+            end();
+        }
+
         card(null);
         listRow("Configurações do sync", "Sentido, conflitos, pastas excluídas, tipos de arquivo", v -> startActivity(new Intent(this, SettingsActivity.class)));
         listRow("Cofre e pasta", Folders.pretty(vault), v -> startActivity(new Intent(this, VaultActivity.class)));
         listRow("Conta", Prefs.account(this), v -> startActivity(new Intent(this, AccountActivity.class)));
         listRow("Atividade", "O que o motor de sync está fazendo", v -> startActivity(new Intent(this, LogActivity.class)));
         Intent obs = getPackageManager().getLaunchIntentForPackage(VaultScanner.OBSIDIAN_PKG);
+        if (KeepAlive.samsung() && Prefs.keepAliveDone(this))
+            listRow("Manter o sync ativo", "Apps que nunca entram em suspensão (Samsung)", v -> confirm("Manter o sync ativo", KeepAlive.STEPS, "Abrir Bateria", () -> KeepAlive.open(this)));
         if (obs != null) listRow("Abrir o Obsidian", "Histórico de versões e arquivos excluídos ficam lá", v -> startActivity(obs));
         end();
         refresh();

@@ -18,6 +18,9 @@ final class Prefs {
     static boolean bidiConfirmed(Context c) { return p(c).getBoolean("bidiConfirmed", false); }
     static void setBidiConfirmed(Context c, boolean v) { p(c).edit().putBoolean("bidiConfirmed", v).apply(); }
 
+    static boolean keepAliveDone(Context c) { return p(c).getBoolean("keepAliveDone", false); }
+    static void setKeepAliveDone(Context c, boolean v) { p(c).edit().putBoolean("keepAliveDone", v).apply(); }
+
     static String account(Context c) { return p(c).getString("account", ""); }
     static void setAccount(Context c, String v) { p(c).edit().putString("account", v).apply(); }
 
