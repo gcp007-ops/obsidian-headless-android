@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <queries><package android:name="md.obsidian" /></queries>
-    <application android:label="Obsidian Sync (headless)" android:icon="@android:drawable/ic_popup_sync" android:extractNativeLibs="true" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules">
+    <application android:label="Obsidian Sync (headless)" android:icon="@android:drawable/ic_popup_sync" android:extractNativeLibs="true" android:allowBackup="false" android:theme="@style/Theme.ObSync" android:dataExtractionRules="@xml/data_extraction_rules">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -19,6 +19,7 @@
         <activity android:name=".AccountActivity" android:exported="false" />
         <activity android:name=".VaultActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
+        <activity android:name=".LogActivity" android:exported="false" />
         <service android:name=".SyncTile" android:exported="true" android:label="Obsidian Sync"
             android:icon="@android:drawable/ic_popup_sync" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>

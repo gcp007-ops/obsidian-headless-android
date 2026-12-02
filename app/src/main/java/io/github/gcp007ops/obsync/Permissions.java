@@ -25,6 +25,22 @@ final class Permissions {
         return l;
     }
 
+    static String title(Need n) {
+        switch (n) {
+            case NOTIFICATIONS: return "Notificações";
+            case ALL_FILES: return "Acesso a todos os arquivos";
+            default: return "Sem restrição de bateria";
+        }
+    }
+
+    static String why(Need n) {
+        switch (n) {
+            case NOTIFICATIONS: return "Para mostrar o estado do sync";
+            case ALL_FILES: return "Para ler e gravar a vault";
+            default: return "Para o sync não ser suspenso em segundo plano";
+        }
+    }
+
     static String label(Need n) {
         switch (n) {
             case NOTIFICATIONS: return "Notificações (para mostrar o estado do sync)";
