@@ -23,7 +23,7 @@ public class SyncService extends Service {
     private static final Object LOCK = new Object();
     private static Process current;
 
-    private volatile boolean running;
+    private volatile boolean running, restartRequested;
     private volatile Process proc;
     private volatile String state = "Iniciando…";
     private volatile long lastSynced, lastLine;
@@ -60,7 +60,7 @@ public class SyncService extends Service {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_PAUSE.equals(action)) { Prefs.setPaused(this, true); publish("Pausado"); stopSelf(); return START_NOT_STICKY; }
         if (!Prefs.configured(this) || Prefs.paused(this)) { publish(Prefs.paused(this) ? "Pausado" : "Não configurado"); stopSelf(); return START_NOT_STICKY; }
-        if (ACTION_RESTART.equals(action) && running) { log("restart requested"); Process p = proc; new Thread(() -> terminate(p)).start(); return START_STICKY; }
+        if (ACTION_RESTART.equals(action) && running) { log("restart requested"); restartRequested = true; Process p = proc; new Thread(() -> terminate(p)).start(); return START_STICKY; }
         if (!running) {
             running = true;
             if (wl == null) wl = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "obsync:sync");
@@ -184,6 +184,13 @@ public class SyncService extends Service {
             proc = null;
             if (!running) break;
             if (fatal) { log("fatal, stopping"); stopSelf(); break; }
+            if (restartRequested) {           // pedido pelo usuário (configuração salva): volta logo, sem contar como falha
+                restartRequested = false;
+                backoff = BACKOFF_MS;
+                publish("Reiniciando…");
+                try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
+                continue;
+            }
             // reinício rápido se o ob rodou bastante; senão espera cada vez mais (rede ruim, integridade, pasta ausente)
             backoff = System.currentTimeMillis() - started > 10L * 60 * 1000 ? BACKOFF_MS : Math.min(backoff * 2, BACKOFF_MAX_MS);
             restarts++;
