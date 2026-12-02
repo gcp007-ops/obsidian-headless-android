@@ -41,13 +41,4 @@ final class VaultScanner {
             walk(k, depth - 1, out);
         }
     }
-
-    /** Pastas de 1º nível da vault, para o seletor de pastas excluídas. */
-    static List<String> topFolders(String vault) {
-        List<String> l = new ArrayList<>();
-        File[] kids = new File(vault).listFiles(File::isDirectory);
-        if (kids != null) for (File k : kids) if (!k.getName().startsWith(".")) l.add(k.getName());
-        Collections.sort(l, String.CASE_INSENSITIVE_ORDER);
-        return l;
-    }
 }

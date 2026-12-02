@@ -41,14 +41,6 @@ final class Permissions {
         }
     }
 
-    static String label(Need n) {
-        switch (n) {
-            case NOTIFICATIONS: return "Notificações (para mostrar o estado do sync)";
-            case ALL_FILES: return "Acesso a todos os arquivos (para ler e gravar a vault)";
-            default: return "Sem restrição de bateria (para o sync não ser suspenso)";
-        }
-    }
-
     static void request(Activity a, Need n) {
         Uri pkg = Uri.parse("package:" + a.getPackageName());
         switch (n) {
