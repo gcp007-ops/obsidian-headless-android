@@ -18,3 +18,4 @@ obsidian-headless-*.tgz
 
 # binários de terceiros copiados no build (Termux), fora do git
 app/src/main/jniLibs/
+app/src/main/assets/runtime/cert.pem

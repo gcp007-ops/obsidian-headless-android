@@ -1,63 +1,68 @@
 package io.github.gcp007ops.obsync;
 
 import android.app.*;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.IBinder;
 import android.os.PowerManager;
-import android.system.Os;
+import android.service.quicksettings.TileService;
 import java.io.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
-/** Spike: roda "ob sync --continuous" como processo filho e publica o estado numa notificação fixa. */
+/** Mantém "ob sync --continuous" vivo como processo filho e publica o estado (notificação, tile, Prefs). */
 public class SyncService extends Service {
-    static final String CH = "sync";
+    static final String CH = "sync", ACTION_PAUSE = "pause", ACTION_RESTART = "restart";
     static final int NID = 1;
-    static final long MAX_AGE_MS = 6L * 3600 * 1000;
-    static final String[][] LIBS = {
-        {"libz.so.1", "libz_1.so"}, {"libcares.so", "libcares.so"}, {"libsqlite3.so", "libsqlite3.so"},
-        {"libcrypto.so.3", "libcrypto_3.so"}, {"libssl.so.3", "libssl_3.so"}, {"libicui18n.so.79", "libicui18n_79.so"},
-        {"libicuuc.so.79", "libicuuc_79.so"}, {"libicudata.so.79", "libicudata_79.so"}, {"libc++_shared.so", "libc++_shared.so"}};
+    static final long MAX_AGE_MS = 6L * 3600 * 1000;      // reinício preventivo (issue #50)
+    static final long SILENCE_MS = 5L * 60 * 1000;        // sem nenhuma linha por 5 min = travado
+    static final long BACKOFF_MS = 10_000;
 
     private volatile boolean running;
     private volatile Process proc;
     private volatile String state = "Iniciando…";
-    private volatile long lastSynced = 0;
-    private volatile int restarts = 0;
+    private volatile long lastSynced, lastLine;
+    private volatile int restarts;
     private PowerManager.WakeLock wl;
-    private final SimpleDateFormat hm = new SimpleDateFormat("HH:mm:ss", Locale.ROOT);
+    private Thread loopThread;
+    private final SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.ROOT);
     private final SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT);
 
-    public static String vaultPath(Context c) {
-        return c.getSharedPreferences("cfg", MODE_PRIVATE).getString("vault", "/storage/emulated/0/Documents/ob-spike");
-    }
+    static void start(Context c) { c.startForegroundService(new Intent(c, SyncService.class)); }
+    static void stop(Context c) { c.stopService(new Intent(c, SyncService.class)); }
+    /** Reinicia o processo ob (ex.: depois de mudar a configuração). */
+    static void restart(Context c) { c.startForegroundService(new Intent(c, SyncService.class).setAction(ACTION_RESTART)); }
 
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && intent.hasExtra("vault")) {
-            getSharedPreferences("cfg", MODE_PRIVATE).edit().putString("vault", intent.getStringExtra("vault")).apply();
-        }
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CH, "Estado do sync", NotificationManager.IMPORTANCE_LOW));
+        lastSynced = Prefs.lastSynced(this);
         startForeground(NID, build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        String action = intent == null ? null : intent.getAction();
+        if (ACTION_PAUSE.equals(action)) { Prefs.setPaused(this, true); publish("Pausado"); stopSelf(); return START_NOT_STICKY; }
+        if (!Prefs.configured(this) || Prefs.paused(this)) { publish(Prefs.paused(this) ? "Pausado" : "Não configurado"); stopSelf(); return START_NOT_STICKY; }
+        if (ACTION_RESTART.equals(action) && running) { log("restart requested"); Process p = proc; if (p != null) p.destroy(); return START_STICKY; }
         if (!running) {
             running = true;
             wl = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "obsync:sync");
             wl.acquire();
-            new Thread(this::loop, "ob-loop").start();
-            new Thread(this::heartbeat, "ob-heartbeat").start();
+            loopThread = new Thread(this::loop, "ob-loop");
+            loopThread.start();
+            new Thread(this::watchdog, "ob-watchdog").start();
         }
         return START_STICKY;
     }
 
     @Override public void onDestroy() {
         running = false;
-        if (proc != null) proc.destroy();
+        Process p = proc;
+        if (p != null) p.destroy();
         if (wl != null && wl.isHeld()) wl.release();
+        if (!state.startsWith("Erro")) publish(Prefs.paused(this) ? "Pausado" : "Parado");
         log("service destroyed");
         super.onDestroy();
     }
@@ -66,87 +71,87 @@ public class SyncService extends Service {
         String text = state;
         if (lastSynced > 0) text += " · último sync " + hm.format(new Date(lastSynced));
         if (restarts > 0) text += " · reinícios " + restarts;
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent pause = PendingIntent.getService(this, 1, new Intent(this, SyncService.class).setAction(ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent again = PendingIntent.getService(this, 2, new Intent(this, SyncService.class).setAction(ACTION_RESTART), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CH)
             .setSmallIcon(android.R.drawable.ic_popup_sync)
             .setContentTitle("Obsidian Sync")
             .setContentText(text)
             .setOngoing(true)
-            .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
+            .setContentIntent(open)
+            .addAction(new Notification.Action.Builder(null, "Pausar", pause).build())
+            .addAction(new Notification.Action.Builder(null, "Reiniciar", again).build())
             .build();
     }
 
     private long lastNotify = 0;
-    private void setState(String s) {
+    private String lastPublished = "";
+    private void publish(String s) {
         state = s;
         long now = System.currentTimeMillis();
-        if (now - lastNotify > 3000) { lastNotify = now; getSystemService(NotificationManager.class).notify(NID, build()); }
-    }
-
-    private void prepareLibs(File libDir) throws Exception {
-        libDir.mkdirs();
-        String nat = getApplicationInfo().nativeLibraryDir;
-        for (String[] l : LIBS) {
-            File link = new File(libDir, l[0]);
-            if (link.exists() || isSymlink(link)) link.delete();
-            Os.symlink(nat + "/" + l[1], link.getAbsolutePath());
-        }
-    }
-
-    private static boolean isSymlink(File f) {
-        try { return !f.getCanonicalPath().equals(f.getAbsolutePath()); } catch (IOException e) { return false; }
+        boolean changed = !s.equals(lastPublished);
+        if (!changed && now - lastNotify < 30000) return;
+        lastPublished = s; lastNotify = now;
+        Prefs.setStatus(this, s, lastSynced, restarts);
+        if (running) getSystemService(NotificationManager.class).notify(NID, build());
+        TileService.requestListeningState(this, new ComponentName(this, SyncTile.class));
     }
 
     private void loop() {
-        File files = getFilesDir();
-        File libDir = new File(files, "lib"), home = new File(files, "home"), rt = new File(files, "rt");
-        try { prepareLibs(libDir); } catch (Exception e) { setState("Erro preparando bibliotecas: " + e); log("prep " + e); return; }
-        home.mkdirs();
+        String vault = Prefs.vaultPath(this);
         while (running) {
             long started = System.currentTimeMillis();
+            boolean fatal = false;
             try {
-                ProcessBuilder pb = new ProcessBuilder(getApplicationInfo().nativeLibraryDir + "/libnode_exec.so", "--no-warnings",
-                    new File(rt, "node_modules/obsidian-headless/cli.js").getAbsolutePath(), "sync", "--path", vaultPath(this), "--continuous");
-                Map<String, String> env = pb.environment();
-                env.put("LD_LIBRARY_PATH", libDir.getAbsolutePath());
-                env.put("HOME", home.getAbsolutePath());
-                env.put("TMPDIR", getCacheDir().getAbsolutePath());
-                env.put("SSL_CERT_FILE", new File(rt, "cert.pem").getAbsolutePath());
-                pb.redirectErrorStream(true);
-                proc = pb.start();
+                ObInstaller.ensureInstalled(this);
+                Process p = ObRuntime.processBuilder(this, "sync", "--path", vault, "--continuous").start();
+                proc = p;
+                lastLine = System.currentTimeMillis();
                 log("ob started");
-                setState("Sincronizando…");
-                Process p = proc;
-                Thread killer = new Thread(() -> {
-                    try { Thread.sleep(MAX_AGE_MS); log("preventive restart"); p.destroy(); } catch (InterruptedException ignored) {}
-                });
-                killer.start();
+                publish("Conectando…");
                 try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
                     String line;
                     while ((line = r.readLine()) != null) {
+                        lastLine = System.currentTimeMillis();
                         obLog(line);
-                        if (line.contains("Fully synced")) { lastSynced = System.currentTimeMillis(); setState("Sincronizado"); }
-                        else if (line.startsWith("Download") || line.startsWith("Upload") || line.startsWith("Push")) setState("Sincronizando…");
-                        else if (line.toLowerCase(Locale.ROOT).contains("error")) setState("Erro: " + line);
+                        LogParser.State s = LogParser.parse(line);
+                        if (s == null) continue;
+                        switch (s) {
+                            case SYNCED: lastSynced = lastLine; publish("Sincronizado"); break;
+                            case SYNCING: publish("Sincronizando…"); break;
+                            case ERROR: publish("Erro: " + Ob.clean(line)); break;
+                            case FATAL: fatal = true; publish("Erro: " + Ob.clean(line)); break;
+                        }
                     }
                 }
                 int rc = p.waitFor();
-                killer.interrupt();
                 log("ob exited rc=" + rc + " after " + (System.currentTimeMillis() - started) / 1000 + "s");
             } catch (Exception e) {
                 log("loop " + e);
-                setState("Erro: " + e.getMessage());
+                publish("Erro: " + e.getMessage());
             }
+            proc = null;
             if (!running) break;
+            if (fatal) { log("fatal, stopping"); running = false; stopSelf(); break; }
             restarts++;
-            setState("Reiniciando…");
-            try { Thread.sleep(10000); } catch (InterruptedException ignored) {}
+            publish("Reiniciando…");
+            try { Thread.sleep(BACKOFF_MS); } catch (InterruptedException ignored) {}
         }
     }
 
-    private void heartbeat() {
+    /** Derruba o processo travado (sem saída por SILENCE_MS) ou velho (MAX_AGE_MS); o loop o reinicia. */
+    private void watchdog() {
+        long procStart = 0; Process seen = null;
         while (running) {
-            appendLine(new File(getFilesDir(), "heartbeat.log"), iso.format(new Date()) + " " + state + " last=" + (lastSynced > 0 ? iso.format(new Date(lastSynced)) : "-") + " restarts=" + restarts);
             try { Thread.sleep(60000); } catch (InterruptedException ignored) {}
+            Process p = proc;
+            if (p == null) continue;
+            if (p != seen) { seen = p; procStart = System.currentTimeMillis(); }
+            long now = System.currentTimeMillis();
+            if (now - lastLine > SILENCE_MS) { log("watchdog: silent " + (now - lastLine) / 1000 + "s, restarting"); p.destroy(); }
+            else if (now - procStart > MAX_AGE_MS) { log("preventive restart"); p.destroy(); }
+            else if (state.equals("Sincronizado")) publish("Sincronizado"); // renova a notificação/tile a cada ~30 s
         }
     }
 
@@ -158,7 +163,20 @@ public class SyncService extends Service {
         appendLine(f, iso.format(new Date()) + " " + s);
     }
 
-    private static synchronized void appendLine(File f, String s) {
+    static synchronized void appendLine(File f, String s) {
         try (FileWriter w = new FileWriter(f, true)) { w.write(s + "\n"); } catch (IOException ignored) {}
+    }
+
+    /** Últimas n linhas do log do ob, para a tela de estado. */
+    static String tail(Context c, int n) {
+        File f = new File(c.getFilesDir(), "ob.log");
+        ArrayDeque<String> q = new ArrayDeque<>();
+        try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+            String l; while ((l = r.readLine()) != null) { q.addLast(l); if (q.size() > n) q.removeFirst(); }
+        } catch (IOException ignored) {}
+        StringBuilder b = new StringBuilder();
+        Iterator<String> it = q.descendingIterator();
+        while (it.hasNext()) b.append(it.next()).append('\n');
+        return b.toString();
     }
 }
