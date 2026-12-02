@@ -11,9 +11,9 @@ public class LogActivity extends Ui {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        page("Atividade");
+        page(getString(R.string.activity_title));
         card(null);
-        hint("Últimas linhas do obsidian-headless. Mantenha pressionado para copiar.");
+        hint(getString(R.string.activity_hint));
         log = text("");
         log.setTypeface(Typeface.MONOSPACE);
         log.setTextSize(12);

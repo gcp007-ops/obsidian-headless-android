@@ -15,21 +15,21 @@ public class SyncTile extends TileService {
         boolean pause = !Prefs.paused(this);
         Prefs.setPaused(this, pause);
         if (pause) SyncService.pause(this); else SyncService.start(this);
-        Prefs.setStatus(this, pause ? "Pausado" : "Iniciando…", Prefs.lastSynced(this), Prefs.restarts(this));
+        Prefs.setStatus(this, Status.of(pause ? Status.Code.PAUSED : Status.Code.STARTING), Prefs.lastSynced(this), Prefs.restarts(this));
         refresh();
     }
 
     private void refresh() {
         Tile t = getQsTile();
         if (t == null) return;
-        t.setLabel("Obsidian Sync");
-        String st = Prefs.state(this);
+        t.setLabel(Lang.str(this, R.string.tile_label));
+        Status st = Prefs.status(this);
         long last = Prefs.lastSynced(this);
-        if (!Prefs.configured(this)) { t.setState(Tile.STATE_UNAVAILABLE); t.setSubtitle("Não configurado"); }
-        else if (Prefs.paused(this)) { t.setState(Tile.STATE_INACTIVE); t.setSubtitle("Pausado"); }
+        if (!Prefs.configured(this)) { t.setState(Tile.STATE_UNAVAILABLE); t.setSubtitle(Lang.str(this, R.string.state_unconfigured)); }
+        else if (Prefs.paused(this)) { t.setState(Tile.STATE_INACTIVE); t.setSubtitle(Lang.str(this, R.string.state_paused)); }
         else {
             t.setState(Tile.STATE_ACTIVE);
-            t.setSubtitle(st.startsWith("Sincronizado") && last > 0 ? "Sincronizado " + new SimpleDateFormat("HH:mm", Locale.ROOT).format(new Date(last)) : st);
+            t.setSubtitle(st.is(Status.Code.SYNCED) && last > 0 ? Lang.str(this, R.string.tile_synced_at, new SimpleDateFormat("HH:mm", Locale.ROOT).format(new Date(last))) : st.text(this));
         }
         t.updateTile();
     }

@@ -25,7 +25,7 @@ public class SyncService extends Service {
 
     private volatile boolean running, restartRequested;
     private volatile Process proc;
-    private volatile String state = "Iniciando…";
+    private volatile Status state = Status.of(Status.Code.STARTING);
     private volatile long lastSynced, lastLine;
     private volatile int restarts;
     private PowerManager.WakeLock wl;
@@ -54,12 +54,12 @@ public class SyncService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CH, "Estado do sync", NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel(CH, Lang.str(this, R.string.channel_name), NotificationManager.IMPORTANCE_LOW));
         lastSynced = Prefs.lastSynced(this);
         startForeground(NID, build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         String action = intent == null ? null : intent.getAction();
-        if (ACTION_PAUSE.equals(action)) { Prefs.setPaused(this, true); publish("Pausado"); stopSelf(); return START_NOT_STICKY; }
-        if (!Prefs.configured(this) || Prefs.paused(this)) { publish(Prefs.paused(this) ? "Pausado" : "Não configurado"); stopSelf(); return START_NOT_STICKY; }
+        if (ACTION_PAUSE.equals(action)) { Prefs.setPaused(this, true); publish(Status.of(Status.Code.PAUSED)); stopSelf(); return START_NOT_STICKY; }
+        if (!Prefs.configured(this) || Prefs.paused(this)) { publish(Status.of(Prefs.paused(this) ? Status.Code.PAUSED : Status.Code.UNCONFIGURED)); stopSelf(); return START_NOT_STICKY; }
         if (ACTION_RESTART.equals(action) && running) { log("restart requested"); restartRequested = true; Process p = proc; new Thread(() -> terminate(p)).start(); return START_STICKY; }
         if (!running) {
             running = true;
@@ -77,32 +77,32 @@ public class SyncService extends Service {
         Process p = proc;
         new Thread(() -> { synchronized (LOCK) { terminate(p); if (current == p) current = null; } }).start();
         if (wl != null && wl.isHeld()) wl.release();
-        if (!state.startsWith("Erro")) publish(Prefs.paused(this) ? "Pausado" : "Parado");
+        if (!state.is(Status.Code.ERROR)) publish(Status.of(Prefs.paused(this) ? Status.Code.PAUSED : Status.Code.STOPPED));
         log("service destroyed");
         super.onDestroy();
     }
 
     private Notification build() {
-        String text = state;
-        if (lastSynced > 0) text += " · último sync " + hm.format(new Date(lastSynced));
-        if (restarts > 0) text += " · reinícios " + restarts;
+        String text = state.text(this);
+        if (lastSynced > 0) text += Lang.str(this, R.string.notif_last_sync, hm.format(new Date(lastSynced)));
+        if (restarts > 0) text += Lang.str(this, R.string.notif_restarts, restarts);
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent pause = PendingIntent.getForegroundService(this, 1, new Intent(this, SyncService.class).setAction(ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent again = PendingIntent.getForegroundService(this, 2, new Intent(this, SyncService.class).setAction(ACTION_RESTART), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CH)
             .setSmallIcon(android.R.drawable.ic_popup_sync)
-            .setContentTitle("Obsidian Sync")
+            .setContentTitle(Lang.str(this, R.string.tile_label))
             .setContentText(text)
             .setOngoing(true)
             .setContentIntent(open)
-            .addAction(new Notification.Action.Builder(null, "Pausar", pause).build())
-            .addAction(new Notification.Action.Builder(null, "Reiniciar", again).build())
+            .addAction(new Notification.Action.Builder(null, Lang.str(this, R.string.pause), pause).build())
+            .addAction(new Notification.Action.Builder(null, Lang.str(this, R.string.restart), again).build())
             .build();
     }
 
     private long lastNotify = 0;
-    private String lastPublished = "";
-    private void publish(String s) {
+    private Status lastPublished;
+    private void publish(Status s) {
         state = s;
         long now = System.currentTimeMillis();
         boolean changed = !s.equals(lastPublished);
@@ -115,9 +115,9 @@ public class SyncService extends Service {
 
     /** Recusa iniciar o ob em condição que ele poderia ler como "tudo foi apagado aqui". */
     private String preflight(String vault) throws Exception {
-        if (!android.os.Environment.isExternalStorageManager()) return "sem acesso a todos os arquivos";
+        if (!android.os.Environment.isExternalStorageManager()) return Lang.str(this, R.string.wait_no_storage);
         File d = new File(vault);
-        if (!d.isDirectory() || !d.canRead() || d.list() == null) return "pasta da vault inacessível: " + vault;
+        if (!d.isDirectory() || !d.canRead() || d.list() == null) return Lang.str(this, R.string.wait_vault_unreachable, vault);
         org.json.JSONObject cfg = Ob.config(this, vault);
         if ("bidirectional".equals(cfg.optString("syncMode")) && !Prefs.bidiConfirmed(this)) {
             Map<String, String> o = new LinkedHashMap<>(); o.put("mode", "pull-only");
@@ -146,7 +146,7 @@ public class SyncService extends Service {
                 ObInstaller.ensureInstalled(this);
                 String why = preflight(vault);
                 if (why != null) {
-                    publish("Aguardando: " + why);
+                    publish(Status.of(Status.Code.WAITING, why));
                     log("preflight: " + why);
                 } else {
                     Process p;
@@ -158,7 +158,7 @@ public class SyncService extends Service {
                     }
                     lastLine = System.currentTimeMillis();
                     log("ob started");
-                    publish("Conectando…");
+                    publish(Status.of(Status.Code.CONNECTING));
                     try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
                         String line;
                         while ((line = r.readLine()) != null) {
@@ -167,10 +167,10 @@ public class SyncService extends Service {
                             LogParser.State s = LogParser.parse(line);
                             if (s == null) continue;
                             switch (s) {
-                                case SYNCED: lastSynced = lastLine; publish("Sincronizado"); break;
-                                case SYNCING: publish("Sincronizando…"); break;
-                                case ERROR: publish("Erro: " + Ob.clean(line)); break;
-                                case FATAL: fatal = true; publish("Erro: " + Ob.clean(line)); break;
+                                case SYNCED: lastSynced = lastLine; publish(Status.of(Status.Code.SYNCED)); break;
+                                case SYNCING: publish(Status.of(Status.Code.SYNCING)); break;
+                                case ERROR: publish(Status.of(Status.Code.ERROR, Ob.clean(line))); break;
+                                case FATAL: fatal = true; publish(Status.of(Status.Code.ERROR, Ob.clean(line))); break;
                             }
                         }
                     }
@@ -179,7 +179,7 @@ public class SyncService extends Service {
                 }
             } catch (Exception e) {
                 log("loop " + e);
-                publish("Erro: " + e.getMessage());
+                publish(Status.of(Status.Code.ERROR, e.getMessage()));
             }
             proc = null;
             if (!running) break;
@@ -187,14 +187,14 @@ public class SyncService extends Service {
             if (restartRequested) {           // pedido pelo usuário (configuração salva): volta logo, sem contar como falha
                 restartRequested = false;
                 backoff = BACKOFF_MS;
-                publish("Reiniciando…");
+                publish(Status.of(Status.Code.RESTARTING));
                 try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
                 continue;
             }
             // reinício rápido se o ob rodou bastante; senão espera cada vez mais (rede ruim, integridade, pasta ausente)
             backoff = System.currentTimeMillis() - started > 10L * 60 * 1000 ? BACKOFF_MS : Math.min(backoff * 2, BACKOFF_MAX_MS);
             restarts++;
-            publish("Reiniciando…");
+            publish(Status.of(Status.Code.RESTARTING));
             try { Thread.sleep(backoff); } catch (InterruptedException ignored) {}
         }
     }
@@ -210,7 +210,7 @@ public class SyncService extends Service {
             long now = System.currentTimeMillis();
             if (now - lastLine > SILENCE_MS) { log("watchdog: silent " + (now - lastLine) / 1000 + "s, restarting"); terminate(p); }
             else if (now - procStart > MAX_AGE_MS) { log("preventive restart"); terminate(p); }
-            else if (state.equals("Sincronizado")) publish("Sincronizado"); // renova a notificação/tile a cada ~30 s
+            else if (state.is(Status.Code.SYNCED)) publish(state); // renova a notificação/tile a cada ~30 s
         }
     }
 

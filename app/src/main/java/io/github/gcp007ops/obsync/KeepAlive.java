@@ -15,7 +15,7 @@ final class KeepAlive {
 
     static boolean samsung() { return "samsung".equalsIgnoreCase(Build.MANUFACTURER); }
 
-    static final String STEPS = "Na tela que abrir: Limites de uso em segundo plano → Apps que nunca entram em suspensão → + → Obsidian Sync.";
+    static String steps(Context c) { return Lang.str(c, R.string.keepalive_steps); }
 
     static void open(Context c) {
         Intent i = new Intent().setComponent(new ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"))

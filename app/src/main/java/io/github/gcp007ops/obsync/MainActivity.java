@@ -21,29 +21,29 @@ public class MainActivity extends Ui {
     private void render() {
         main.removeCallbacks(tick);
         dot = null;
-        page("Obsidian Sync");
+        page(getString(R.string.tile_label));
         List<Permissions.Need> miss = Permissions.missing(this);
         if (!miss.isEmpty()) {
-            card("Permissões necessárias");
-            hint("O sync em segundo plano depende destas autorizações. Toque em cada uma e volte para cá.");
-            for (Permissions.Need n : miss) listRow(Permissions.title(n), Permissions.why(n), v -> Permissions.request(this, n));
+            card(getString(R.string.perm_card));
+            hint(getString(R.string.perm_hint));
+            for (Permissions.Need n : miss) listRow(Permissions.title(this, n), Permissions.why(this, n), v -> Permissions.request(this, n));
             end();
             return;
         }
         if (!ObInstaller.installed(this)) {
-            card("Preparando o motor de sync");
-            hint("Download único do obsidian-headless (alguns MB).");
+            card(getString(R.string.setup_engine));
+            hint(getString(R.string.setup_engine_hint));
             end();
-            work("Baixando o obsidian-headless…", () -> { ObInstaller.ensureInstalled(this); return true; }, v -> render());
+            work(getString(R.string.downloading_ob), () -> { ObInstaller.ensureInstalled(this); return true; }, v -> render());
             return;
         }
         if (!Prefs.configured(this)) {
             card(null);
-            headline("Sync do Obsidian em segundo plano");
-            text("Mantém uma vault deste aparelho sincronizada com o Obsidian Sync o tempo todo, mesmo com o Obsidian fechado.");
-            hint("Você vai precisar da conta Obsidian com assinatura do Sync e, se o cofre for criptografado de ponta a ponta, da senha de criptografia.");
-            if (!VaultScanner.obsidianInstalled(this)) hint("O app Obsidian não está instalado. O sync funciona sem ele, mas você não verá as notas.");
-            button("Começar", v -> work("Verificando a conta…", () -> Ob.isLoggedIn(this),
+            headline(getString(R.string.welcome_title));
+            text(getString(R.string.welcome_text));
+            hint(getString(R.string.welcome_need));
+            if (!VaultScanner.obsidianInstalled(this)) hint(getString(R.string.welcome_no_obsidian));
+            button(getString(R.string.get_started), v -> work(getString(R.string.checking_account), () -> Ob.isLoggedIn(this),
                 logged -> startActivity(new Intent(this, logged ? VaultActivity.class : AccountActivity.class))));
             end();
             return;
@@ -56,50 +56,50 @@ public class MainActivity extends Ui {
         View[] s = statusBlock();
         dot = s[0]; stateView = (TextView) s[1]; detail = (TextView) s[2];
         row();
-        button(paused ? "Retomar" : "Pausar", v -> {
+        button(paused ? getString(R.string.resume) : getString(R.string.pause), v -> {
             Prefs.setPaused(this, !paused);
             if (paused) SyncService.start(this); else SyncService.pause(this);
             main.postDelayed(this::render, 500);
         });
-        if (!paused) outlined("Reiniciar", v -> SyncService.restart(this));
+        if (!paused) outlined(getString(R.string.restart), v -> SyncService.restart(this));
         end();
         end();
 
         if (CorePlugins.isSyncEnabled(new File(vault))) {
-            card("Sync do Obsidian ligado nesta vault").setCardBackgroundColor(color(com.google.android.material.R.attr.colorErrorContainer));
-            hint("Dois sincronizadores na mesma pasta geram conflitos e duplicatas. Feche o Obsidian antes de desligar: ele pode regravar a opção.");
-            button("Desligar o Sync do Obsidian", v -> confirm("Desligar o Sync do Obsidian?",
-                "Este app passa a ser o único sincronizador desta vault.", "Desligar",
-                () -> work("Gravando…", () -> { CorePlugins.disableSync(new File(vault)); return true; }, x -> render())));
+            card(getString(R.string.obsync_on_card)).setCardBackgroundColor(color(com.google.android.material.R.attr.colorErrorContainer));
+            hint(getString(R.string.obsync_on_hint));
+            button(getString(R.string.obsync_off_button), v -> confirm(getString(R.string.obsync_off_confirm),
+                getString(R.string.obsync_off_msg), getString(R.string.turn_off),
+                () -> work(getString(R.string.saving), () -> { CorePlugins.disableSync(new File(vault)); return true; }, x -> render())));
             end();
         }
         if (!Prefs.bidiConfirmed(this) && Prefs.lastSynced(this) > 0) {
-            card("Primeira carga concluída");
-            hint("Até agora este aparelho só baixou do servidor. Para que as mudanças feitas aqui também subam, ative o envio.");
-            button("Ativar envio deste aparelho", v -> confirmBidi());
+            card(getString(R.string.first_load_done));
+            hint(getString(R.string.first_load_hint));
+            button(getString(R.string.enable_upload), v -> confirmBidi());
             end();
         }
 
         if (KeepAlive.samsung() && !Prefs.keepAliveDone(this)) {
-            card("Manter o sync ativo");
-            hint("A Samsung pode suspender apps em segundo plano por conta própria. Coloque o Obsidian Sync na lista dos que nunca entram em suspensão.");
-            hint(KeepAlive.STEPS).setPadding(0, dp(8), 0, 0);
+            card(getString(R.string.keepalive_title));
+            hint(getString(R.string.keepalive_hint));
+            hint(KeepAlive.steps(this)).setPadding(0, dp(8), 0, 0);
             row();
-            button("Abrir Bateria", v -> KeepAlive.open(this));
-            textButton("Já fiz", v -> { Prefs.setKeepAliveDone(this, true); render(); });
+            button(getString(R.string.keepalive_open), v -> KeepAlive.open(this));
+            textButton(getString(R.string.keepalive_done), v -> { Prefs.setKeepAliveDone(this, true); render(); });
             end();
             end();
         }
 
         card(null);
-        listRow("Configurações do sync", "Sentido, conflitos, pastas excluídas, tipos de arquivo", v -> startActivity(new Intent(this, SettingsActivity.class)));
-        listRow("Cofre e pasta", Folders.pretty(vault), v -> startActivity(new Intent(this, VaultActivity.class)));
-        listRow("Conta", Prefs.account(this), v -> startActivity(new Intent(this, AccountActivity.class)));
-        listRow("Atividade", "O que o motor de sync está fazendo", v -> startActivity(new Intent(this, LogActivity.class)));
+        listRow(getString(R.string.row_settings), getString(R.string.row_settings_sub), v -> startActivity(new Intent(this, SettingsActivity.class)));
+        listRow(getString(R.string.row_vault), Folders.pretty(this, vault), v -> startActivity(new Intent(this, VaultActivity.class)));
+        listRow(getString(R.string.row_account), Prefs.account(this), v -> startActivity(new Intent(this, AccountActivity.class)));
+        listRow(getString(R.string.row_activity), getString(R.string.row_activity_sub), v -> startActivity(new Intent(this, LogActivity.class)));
         Intent obs = getPackageManager().getLaunchIntentForPackage(VaultScanner.OBSIDIAN_PKG);
         if (KeepAlive.samsung() && Prefs.keepAliveDone(this))
-            listRow("Manter o sync ativo", "Apps que nunca entram em suspensão (Samsung)", v -> confirm("Manter o sync ativo", KeepAlive.STEPS, "Abrir Bateria", () -> KeepAlive.open(this)));
-        if (obs != null) listRow("Abrir o Obsidian", "Histórico de versões e arquivos excluídos ficam lá", v -> startActivity(obs));
+            listRow(getString(R.string.keepalive_title), getString(R.string.keepalive_row_sub), v -> confirm(getString(R.string.keepalive_title), KeepAlive.steps(this), getString(R.string.keepalive_open), () -> KeepAlive.open(this)));
+        if (obs != null) listRow(getString(R.string.row_open_obsidian), getString(R.string.row_open_obsidian_sub), v -> startActivity(obs));
         end();
         refresh();
         main.postDelayed(tick, 2000);
@@ -107,38 +107,39 @@ public class MainActivity extends Ui {
 
     private void refresh() {
         if (dot == null) return;
-        String st = Prefs.state(this);
+        Status st = Prefs.status(this);
         boolean paused = Prefs.paused(this);
         int c;
         if (paused) c = color(com.google.android.material.R.attr.colorOutline);
-        else if (st.startsWith("Erro") || st.startsWith("Aguardando") || st.equals("Parado")) c = color(androidx.appcompat.R.attr.colorError);
-        else if (st.equals("Sincronizado")) c = 0xFF2E7D32;
+        else if (st.is(Status.Code.ERROR) || st.is(Status.Code.WAITING) || st.is(Status.Code.STOPPED)) c = color(androidx.appcompat.R.attr.colorError);
+        else if (st.is(Status.Code.SYNCED)) c = 0xFF2E7D32;
         else c = color(androidx.appcompat.R.attr.colorPrimary);
         dotColor(dot, c);
-        String title = st, extra = null;
-        int colon = st.indexOf(": ");
-        if (st.startsWith("Erro") && colon > 0) { title = "Erro"; extra = st.substring(colon + 2); }
-        stateView.setText(title);
+        String extra = st.is(Status.Code.ERROR) && !st.detail.isEmpty() ? st.detail : null;
+        stateView.setText(st.title(this));
         List<String> l = new ArrayList<>();
         if (extra != null) l.add(extra);
         long last = Prefs.lastSynced(this);
-        l.add(last > 0 ? "Último sync completo: " + when(last) : "Ainda não completou o primeiro sync");
-        if (!Prefs.bidiConfirmed(this)) l.add("Só baixando do servidor (primeira carga)");
-        if (Prefs.restarts(this) > 0) l.add("Reinícios do motor: " + Prefs.restarts(this));
+        l.add(last > 0 ? getString(R.string.last_sync, when(last)) : getString(R.string.no_first_sync));
+        if (!Prefs.bidiConfirmed(this)) l.add(getString(R.string.download_only));
+        if (Prefs.restarts(this) > 0) l.add(getString(R.string.engine_restarts, Prefs.restarts(this)));
         detail.setText(String.join("\n", l));
     }
 
-    static String when(long t) {
+    private String when(long t) {
         Calendar a = Calendar.getInstance(), b = Calendar.getInstance();
         b.setTimeInMillis(t);
         boolean today = a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR);
-        return new SimpleDateFormat(today ? "'hoje às' HH:mm" : "dd/MM 'às' HH:mm", Locale.ROOT).format(new Date(t));
+        Locale loc = getResources().getConfiguration().getLocales().get(0);
+        String time = new SimpleDateFormat("HH:mm", loc).format(new Date(t));
+        if (today) return getString(R.string.when_today, time);
+        return getString(R.string.when_date, new SimpleDateFormat(getString(R.string.when_date_pattern), loc).format(new Date(t)), time);
     }
 
     private void confirmBidi() {
-        confirm("Sincronizar nos dois sentidos?",
-            "A partir de agora as mudanças feitas neste aparelho, inclusive exclusões, vão para o servidor e para os outros aparelhos. Conflitos geram arquivo de conflito, sem perda.",
-            "Ativar", () -> work("Gravando…", () -> {
+        confirm(getString(R.string.bidi_title),
+            getString(R.string.bidi_msg),
+            getString(R.string.turn_on), () -> work(getString(R.string.saving), () -> {
                 Map<String, String> o = new LinkedHashMap<>(); o.put("mode", "bidirectional");
                 Ob.setConfig(this, Prefs.vaultPath(this), o);
                 Prefs.setBidiConfirmed(this, true); SyncService.restart(this); return true;

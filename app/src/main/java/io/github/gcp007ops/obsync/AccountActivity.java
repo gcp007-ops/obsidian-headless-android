@@ -13,45 +13,45 @@ public class AccountActivity extends Ui {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        page("Conta Obsidian");
+        page(getString(R.string.account_title));
         if (demo()) { render(getIntent().getBooleanExtra("logged", false)); return; }
-        work("Verificando a conta…", () -> Ob.isLoggedIn(this), this::render);
+        work(getString(R.string.checking_account), () -> Ob.isLoggedIn(this), this::render);
     }
 
     private void render(boolean logged) {
-        page("Conta Obsidian");
+        page(getString(R.string.account_title));
         if (logged) {
-            card("Conectado");
+            card(getString(R.string.signed_in));
             String acc = Prefs.account(this);
-            text(acc.isEmpty() ? "Conta Obsidian ativa neste aparelho." : acc);
-            hint("Sair interrompe o sync neste aparelho até você entrar de novo. Nenhum arquivo é apagado.");
-            outlined("Sair da conta", v -> confirm("Sair da conta?", "O sync para neste aparelho até você entrar de novo.", "Sair",
-                () -> work("Saindo…", () -> { SyncService.stopAndWait(this); Ob.logout(this); return true; }, x -> {
-                    Prefs.setAccount(this, ""); Prefs.setStatus(this, "Sem conta", Prefs.lastSynced(this), 0); render(false);
+            text(acc.isEmpty() ? getString(R.string.account_active) : acc);
+            hint(getString(R.string.signout_hint));
+            outlined(getString(R.string.signout_button), v -> confirm(getString(R.string.signout_confirm), getString(R.string.signout_msg), getString(R.string.signout_yes),
+                () -> work(getString(R.string.signing_out), () -> { SyncService.stopAndWait(this); Ob.logout(this); return true; }, x -> {
+                    Prefs.setAccount(this, ""); Prefs.setStatus(this, Status.of(Status.Code.NO_ACCOUNT), Prefs.lastSynced(this), 0); render(false);
                 })));
             end();
             return;
         }
-        card("Entrar");
-        hint("Use a conta Obsidian que tem a assinatura do Sync. A senha vai direto ao obsidian-headless e não fica guardada.");
-        EditText email = field("E-mail", false);
+        card(getString(R.string.sign_in));
+        hint(getString(R.string.signin_hint));
+        EditText email = field(getString(R.string.email), false);
         email.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        EditText pw = field("Senha", true);
-        EditText mfa = field("Código de verificação (autenticador)", false);
+        EditText pw = field(getString(R.string.password), true);
+        EditText mfa = field(getString(R.string.mfa_code), false);
         mfa.setInputType(InputType.TYPE_CLASS_NUMBER);
         TextInputLayout mfaBox = box(mfa);
         mfaBox.setVisibility(View.GONE);
-        wide(button("Entrar", v -> {
+        wide(button(getString(R.string.sign_in), v -> {
             String e = email.getText().toString().trim(), p = pw.getText().toString(), m = mfa.getText().toString().trim();
-            if (e.isEmpty() || p.isEmpty()) { alert("Faltam dados", "Informe e-mail e senha."); return; }
-            if (demo()) { alert("Demonstração", "Ações desligadas nesta visualização."); return; }
-            work("Entrando…", () -> {
+            if (e.isEmpty() || p.isEmpty()) { alert(getString(R.string.missing_info), getString(R.string.need_email_pw)); return; }
+            if (demo()) { alert(getString(R.string.demo_title), getString(R.string.demo_disabled)); return; }
+            work(getString(R.string.signing_in), () -> {
                 try { return Ob.login(this, e, p, m); }
                 catch (Ob.ObException ex) { if ("MFA".equals(ex.getMessage())) return NEED_MFA; throw ex; }
             }, who -> {
                 if (NEED_MFA.equals(who)) {
                     mfaBox.setVisibility(View.VISIBLE);
-                    mfaBox.setError(m.isEmpty() ? "Esta conta usa verificação em duas etapas: informe o código." : "Código recusado. Confira e tente de novo.");
+                    mfaBox.setError(m.isEmpty() ? getString(R.string.mfa_needed) : getString(R.string.mfa_rejected));
                     mfa.requestFocus();
                     return;
                 }

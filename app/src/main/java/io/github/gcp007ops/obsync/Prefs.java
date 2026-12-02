@@ -24,10 +24,13 @@ final class Prefs {
     static String account(Context c) { return p(c).getString("account", ""); }
     static void setAccount(Context c, String v) { p(c).edit().putString("account", v).apply(); }
 
-    static String state(Context c) { return p(c).getString("state", "Parado"); }
+    /** Estado como código estável + detalhe; gravação antiga em português é reconhecida (ver {@link Status#fromStored}). */
+    static Status status(Context c) { return Status.fromStored(p(c).getString("state", Status.Code.STOPPED.id), p(c).getString("stateDetail", "")); }
+    static String lang(Context c) { return p(c).getString("lang", ""); }
+    static void setLang(Context c, String tag) { p(c).edit().putString("lang", tag).apply(); }
     static long lastSynced(Context c) { return p(c).getLong("lastSynced", 0); }
     static int restarts(Context c) { return p(c).getInt("restarts", 0); }
-    static void setStatus(Context c, String state, long lastSynced, int restarts) {
-        p(c).edit().putString("state", state).putLong("lastSynced", lastSynced).putInt("restarts", restarts).apply();
+    static void setStatus(Context c, Status state, long lastSynced, int restarts) {
+        p(c).edit().putString("state", state.code.id).putString("stateDetail", state.detail).putLong("lastSynced", lastSynced).putInt("restarts", restarts).apply();
     }
 }

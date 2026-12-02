@@ -25,19 +25,19 @@ final class Permissions {
         return l;
     }
 
-    static String title(Need n) {
+    static String title(Context c, Need n) {
         switch (n) {
-            case NOTIFICATIONS: return "Notificações";
-            case ALL_FILES: return "Acesso a todos os arquivos";
-            default: return "Sem restrição de bateria";
+            case NOTIFICATIONS: return Lang.str(c, R.string.perm_notifications);
+            case ALL_FILES: return Lang.str(c, R.string.perm_all_files);
+            default: return Lang.str(c, R.string.perm_battery);
         }
     }
 
-    static String why(Need n) {
+    static String why(Context c, Need n) {
         switch (n) {
-            case NOTIFICATIONS: return "Para mostrar o estado do sync";
-            case ALL_FILES: return "Para ler e gravar a vault";
-            default: return "Para o sync não ser suspenso em segundo plano";
+            case NOTIFICATIONS: return Lang.str(c, R.string.perm_why_notifications);
+            case ALL_FILES: return Lang.str(c, R.string.perm_why_all_files);
+            default: return Lang.str(c, R.string.perm_why_battery);
         }
     }
 

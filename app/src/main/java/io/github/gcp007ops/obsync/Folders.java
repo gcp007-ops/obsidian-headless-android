@@ -31,9 +31,13 @@ final class Folders {
     }
 
     /** Caminho curto para mostrar: sem o prefixo do armazenamento interno. */
-    static String pretty(String path) {
-        return path.replaceFirst("^/storage/emulated/0/?", "").replaceFirst("^$", "Armazenamento interno");
+    static String pretty(String path) { return pretty(path, ""); }
+
+    static String pretty(String path, String internalLabel) {
+        return path.replaceFirst("^/storage/emulated/0/?", "").replaceFirst("^$", java.util.regex.Matcher.quoteReplacement(internalLabel));
     }
+
+    static String pretty(android.content.Context c, String path) { return pretty(path, Lang.str(c, R.string.internal_storage)); }
 
     static String relative(File root, File f) {
         String r = root.getAbsolutePath(), p = f.getAbsolutePath();

@@ -86,7 +86,7 @@ abstract class Ui extends AppCompatActivity {
         if (!isRoot()) {
             bar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
             bar.setNavigationIconTint(color(com.google.android.material.R.attr.colorOnSurface));
-            bar.setNavigationContentDescription("Voltar");
+            bar.setNavigationContentDescription(getString(R.string.nav_back));
             bar.setNavigationOnClickListener(v -> finish());
         }
         FrameLayout barFrame = new FrameLayout(this);
@@ -315,7 +315,7 @@ abstract class Ui extends AppCompatActivity {
         androidx.appcompat.app.AlertDialog pd = new MaterialAlertDialogBuilder(this).setView(l).setCancelable(false).show();
         BG.execute(() -> {
             try { T v = job.run(); main.post(() -> { dismiss(pd); if (!isFinishing()) done.ok(v); }); }
-            catch (Exception e) { main.post(() -> { dismiss(pd); if (!isFinishing()) alert("Não deu certo", message(e)); }); }
+            catch (Exception e) { main.post(() -> { dismiss(pd); if (!isFinishing()) alert(getString(R.string.err_title), message(e)); }); }
         });
     }
     private static void dismiss(androidx.appcompat.app.AlertDialog d) { try { d.dismiss(); } catch (Exception ignored) {} }
@@ -325,10 +325,10 @@ abstract class Ui extends AppCompatActivity {
         return m == null || m.isEmpty() ? e.getClass().getSimpleName() : m;
     }
 
-    void alert(String title, String msg) { new MaterialAlertDialogBuilder(this).setTitle(title).setMessage(msg).setPositiveButton("OK", null).show(); }
+    void alert(String title, String msg) { new MaterialAlertDialogBuilder(this).setTitle(title).setMessage(msg).setPositiveButton(getString(R.string.ok), null).show(); }
 
     void confirm(String title, String msg, String yes, Runnable onYes) {
-        new MaterialAlertDialogBuilder(this).setTitle(title).setMessage(msg).setPositiveButton(yes, (d, w) -> onYes.run()).setNegativeButton("Cancelar", null).show();
+        new MaterialAlertDialogBuilder(this).setTitle(title).setMessage(msg).setPositiveButton(yes, (d, w) -> onYes.run()).setNegativeButton(getString(R.string.cancel), null).show();
     }
 
     /** Seletor de pastas do sistema (armazenamento compartilhado). */
@@ -343,7 +343,7 @@ abstract class Ui extends AppCompatActivity {
         List<String> subs = Folders.subfolders(cur);
         String rel = Folders.relative(root, cur);
         MaterialAlertDialogBuilder b = new MaterialAlertDialogBuilder(this).setTitle(rel.isEmpty() ? title : rel);
-        if (subs.isEmpty()) b.setMessage("Sem subpastas.");
+        if (subs.isEmpty()) b.setMessage(getString(R.string.no_subfolders));
         else {
             String[] items = new String[subs.size()];
             for (int i = 0; i < items.length; i++) items[i] = "\uD83D\uDCC1  " + subs.get(i);
@@ -351,8 +351,8 @@ abstract class Ui extends AppCompatActivity {
         }
         if (!rel.isEmpty()) {
             b.setPositiveButton(action, (d, w) -> picked.accept(rel));
-            b.setNeutralButton("Subir", (d, w) -> browseAt(root, cur.getParentFile(), title, action, picked));
+            b.setNeutralButton(getString(R.string.up), (d, w) -> browseAt(root, cur.getParentFile(), title, action, picked));
         }
-        b.setNegativeButton("Cancelar", null).show();
+        b.setNegativeButton(getString(R.string.cancel), null).show();
     }
 }

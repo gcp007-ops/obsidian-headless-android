@@ -28,7 +28,7 @@ final class Ob {
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         Thread reader = new Thread(() -> { try (InputStream in = p.getInputStream()) { Io.copy(in, buf); } catch (IOException ignored) {} });
         reader.start();
-        if (!p.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) { p.destroyForcibly(); reader.join(2000); throw new ObException("o ob não respondeu a tempo", new Result(-1, buf.toString())); }
+        if (!p.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) { p.destroyForcibly(); reader.join(2000); throw new ObException(Lang.str(c, R.string.ob_timeout), new Result(-1, buf.toString())); }
         reader.join(5000);
         return new Result(p.exitValue(), buf.toString("UTF-8"));
     }
@@ -39,17 +39,17 @@ final class Ob {
         return r;
     }
 
-    static JSONObject json(Result r) throws ObException {
+    static JSONObject json(Context c, Result r) throws ObException {
         String s = r.out; int i = s.indexOf('{');
         if (i < 0) throw new ObException(clean(r.lastLine()), r);
-        try { return new JSONObject(s.substring(i)); } catch (Exception e) { throw new ObException("resposta inesperada do ob: " + clean(r.lastLine()), r); }
+        try { return new JSONObject(s.substring(i)); } catch (Exception e) { throw new ObException(Lang.str(c, R.string.ob_unexpected, clean(r.lastLine())), r); }
     }
 
     static String clean(String s) { return s.replaceAll("\u001B\\[[;\\d]*m", ""); }
 
-    static JSONObject listRemote(Context c) throws Exception { return json(ok(c, 60000, "sync-list-remote", "--json")); }
-    static JSONObject listLocal(Context c) throws Exception { return json(ok(c, 30000, "sync-list-local", "--json")); }
-    static JSONObject config(Context c, String path) throws Exception { return json(ok(c, 30000, "sync-config", "--path", path, "--json")); }
+    static JSONObject listRemote(Context c) throws Exception { return json(c, ok(c, 60000, "sync-list-remote", "--json")); }
+    static JSONObject listLocal(Context c) throws Exception { return json(c, ok(c, 30000, "sync-list-local", "--json")); }
+    static JSONObject config(Context c, String path) throws Exception { return json(c, ok(c, 30000, "sync-config", "--path", path, "--json")); }
 
     /** Logado = consegue listar os cofres remotos. */
     static boolean isLoggedIn(Context c) {

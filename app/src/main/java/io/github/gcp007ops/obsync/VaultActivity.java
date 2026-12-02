@@ -22,38 +22,38 @@ public class VaultActivity extends Ui {
     @Override protected void onCreate(Bundle b) { super.onCreate(b); load(); }
 
     private void load() {
-        page("Cofre e pasta");
+        page(getString(R.string.vault_title));
         if (demo()) {
             try {
                 if (getIntent().getBooleanExtra("linked", false)) renderLinked(Demo.config());
                 else renderPick(Demo.remote(), VaultScanner.scan());
-            } catch (Exception e) { alert("Demonstração", message(e)); }
+            } catch (Exception e) { alert(getString(R.string.demo_title), message(e)); }
             return;
         }
         if (Prefs.configured(this)) {
-            work("Lendo a configuração…", () -> Ob.config(this, Prefs.vaultPath(this)), this::renderLinked);
+            work(getString(R.string.reading_settings), () -> Ob.config(this, Prefs.vaultPath(this)), this::renderLinked);
             return;
         }
-        work("Buscando seus cofres remotos…", () -> new Object[]{Ob.listRemote(this), VaultScanner.scan()},
+        work(getString(R.string.finding_remote), () -> new Object[]{Ob.listRemote(this), VaultScanner.scan()},
             r -> renderPick((JSONObject) r[0], cast(r[1])));
     }
 
     @SuppressWarnings("unchecked") private static List<VaultScanner.Local> cast(Object o) { return (List<VaultScanner.Local>) o; }
 
     private void renderLinked(JSONObject cfg) {
-        page("Cofre e pasta");
-        card("Conectado");
-        listInfo("Cofre remoto", cfg.optString("vaultName"));
-        listInfo("Pasta neste aparelho", Folders.pretty(cfg.optString("vaultPath")));
-        listInfo("Nome deste aparelho", cfg.optString("deviceName"));
+        page(getString(R.string.vault_title));
+        card(getString(R.string.connected));
+        listInfo(getString(R.string.remote_vault), cfg.optString("vaultName"));
+        listInfo(getString(R.string.folder_on_device), Folders.pretty(this, cfg.optString("vaultPath")));
+        listInfo(getString(R.string.this_device_name), cfg.optString("deviceName"));
         end();
-        card("Desconectar");
-        hint("O sync para e a ligação entre a pasta e o cofre remoto é desfeita. Nenhum arquivo é apagado, nem aqui nem no servidor.");
-        outlined("Desconectar esta vault", v -> {
-            if (demo()) { alert("Demonstração", "Ações desligadas nesta visualização."); return; }
-            confirm("Desconectar?", "Nenhum arquivo é apagado.", "Desconectar",
-                () -> work("Desconectando…", () -> { SyncService.stopAndWait(this); Ob.unlink(this, Prefs.vaultPath(this)); return true; }, x -> {
-                    Prefs.setVaultPath(this, ""); Prefs.setStatus(this, "Não configurado", 0, 0); load();
+        card(getString(R.string.disconnect_card));
+        hint(getString(R.string.disconnect_hint));
+        outlined(getString(R.string.disconnect_button), v -> {
+            if (demo()) { alert(getString(R.string.demo_title), getString(R.string.demo_disabled)); return; }
+            confirm(getString(R.string.disconnect_confirm), getString(R.string.disconnect_msg), getString(R.string.disconnect_card),
+                () -> work(getString(R.string.disconnecting), () -> { SyncService.stopAndWait(this); Ob.unlink(this, Prefs.vaultPath(this)); return true; }, x -> {
+                    Prefs.setVaultPath(this, ""); Prefs.setStatus(this, Status.of(Status.Code.UNCONFIGURED), 0, 0); load();
                 }));
         });
         end();
@@ -66,7 +66,7 @@ public class VaultActivity extends Ui {
     }
 
     private void renderPick(JSONObject remote, List<VaultScanner.Local> locals) {
-        page("Configurar o sync");
+        page(getString(R.string.setup_title));
         chosen = null;
         List<JSONObject> vaults = new ArrayList<>();
         for (String key : new String[]{"vaults", "shared"}) {
@@ -74,51 +74,51 @@ public class VaultActivity extends Ui {
             if (a != null) for (int i = 0; i < a.length(); i++) vaults.add(a.optJSONObject(i));
         }
 
-        card("1. Cofre remoto");
-        hint("O cofre do Obsidian Sync que este aparelho vai acompanhar.");
+        card(getString(R.string.step1));
+        hint(getString(R.string.step1_hint));
         String[] labels = new String[vaults.size()];
         for (int i = 0; i < labels.length; i++) {
             JSONObject v = vaults.get(i);
             labels[i] = v.optString("name") + (v.has("region") ? "  ·  " + v.optString("region") : "");
         }
-        if (vaults.isEmpty()) text("Nenhum cofre remoto nesta conta.");
+        if (vaults.isEmpty()) text(getString(R.string.no_remote));
         RadioGroup rv = radios(labels, vaults.size() == 1 ? 0 : -1);
-        textButton("Criar novo cofre remoto…", v -> createRemote());
+        textButton(getString(R.string.create_remote_link), v -> createRemote());
         end();
 
-        card("2. Pasta neste aparelho");
-        hint("Onde as notas ficam. Pode ser uma vault que o Obsidian já usa ou uma pasta vazia.");
-        chosenView = text("Nenhuma pasta escolhida");
+        card(getString(R.string.step2));
+        hint(getString(R.string.step2_hint));
+        chosenView = text(getString(R.string.no_folder));
         androidx.core.widget.TextViewCompat.setTextAppearance(chosenView, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
         chosenHint = hint("");
         chosenHint.setVisibility(android.view.View.GONE);
         row();
-        button("Escolher pasta…", v -> pickTree(DocumentsContract.buildDocumentUri(Folders.EXTERNAL, "primary:" + Environment.DIRECTORY_DOCUMENTS), this::fromTree));
-        outlined("Nova pasta…", v -> newFolder());
+        button(getString(R.string.pick_folder), v -> pickTree(DocumentsContract.buildDocumentUri(Folders.EXTERNAL, "primary:" + Environment.DIRECTORY_DOCUMENTS), this::fromTree));
+        outlined(getString(R.string.new_folder_button), v -> newFolder());
         end();
         if (!locals.isEmpty()) {
-            hint("Vaults do Obsidian encontradas neste aparelho:").setPadding(0, dp(16), 0, 0);
-            for (VaultScanner.Local l : locals) listRow(l.name, Folders.pretty(l.path), v -> choose(new File(l.path)));
+            hint(getString(R.string.found_vaults)).setPadding(0, dp(16), 0, 0);
+            for (VaultScanner.Local l : locals) listRow(l.name, Folders.pretty(this, l.path), v -> choose(new File(l.path)));
         }
         end();
 
-        card("3. Este aparelho");
-        EditText dev = field("Nome deste aparelho", false, "Aparece no histórico de versões do Obsidian.");
+        card(getString(R.string.step3));
+        EditText dev = field(getString(R.string.this_device_name), false, getString(R.string.device_name_helper));
         dev.setText(Build.MODEL);
-        EditText pw = field("Senha de criptografia do cofre", true, "Só para cofre com criptografia de ponta a ponta. Vai direto ao obsidian-headless; o app não guarda.");
+        EditText pw = field(getString(R.string.e2ee_password), true, getString(R.string.e2ee_password_helper));
         end();
 
-        wide(button("Conectar e começar", v -> {
+        wide(button(getString(R.string.connect_start), v -> {
             int iv = sel(rv);
-            if (iv < 0) { alert("Falta o cofre", "Escolha o cofre remoto."); return; }
-            if (chosen == null) { alert("Falta a pasta", "Escolha ou crie a pasta deste aparelho."); return; }
-            if (demo()) { alert("Demonstração", "Ações desligadas nesta visualização."); return; }
+            if (iv < 0) { alert(getString(R.string.missing_vault), getString(R.string.choose_remote)); return; }
+            if (chosen == null) { alert(getString(R.string.missing_folder), getString(R.string.choose_folder)); return; }
+            if (demo()) { alert(getString(R.string.demo_title), getString(R.string.demo_disabled)); return; }
             JSONObject vault = vaults.get(iv);
             String path = chosen;
             Runnable go = () -> connect(vault.optString("id"), path, dev.getText().toString().trim(), pw.getText().toString());
             if (CorePlugins.isSyncEnabled(new File(path))) {
-                confirm("Sync do Obsidian ligado nessa vault", "Dois sincronizadores na mesma pasta geram conflitos. Desligar o Sync do Obsidian nela? (Feche o Obsidian antes.)", "Desligar e continuar",
-                    () -> work("Gravando…", () -> { CorePlugins.disableSync(new File(path)); return true; }, x -> go.run()));
+                confirm(getString(R.string.obsync_on_vault), getString(R.string.obsync_on_vault_msg), getString(R.string.turn_off_continue),
+                    () -> work(getString(R.string.saving), () -> { CorePlugins.disableSync(new File(path)); return true; }, x -> go.run()));
             } else go.run();
         })).setLayoutParams(spaced());
     }
@@ -131,30 +131,30 @@ public class VaultActivity extends Ui {
 
     private void fromTree(Uri u) {
         String path = Folders.treeToPath(u.getAuthority(), DocumentsContract.getTreeDocumentId(u), Environment.getExternalStorageDirectory().getAbsolutePath());
-        if (path == null) { alert("Pasta não suportada", "Escolha uma pasta do armazenamento do aparelho (ou do cartão de memória), não de um serviço de nuvem."); return; }
+        if (path == null) { alert(getString(R.string.folder_unsupported), getString(R.string.folder_unsupported_msg)); return; }
         choose(new File(path));
     }
 
     private void choose(File f) {
         switch (Folders.classify(f)) {
             case UNUSABLE:
-                alert("Pasta inacessível", f.getAbsolutePath() + "\n\nO app não consegue gravar nela. Confira se o acesso a todos os arquivos está liberado ou escolha outra pasta.");
+                alert(getString(R.string.folder_unusable), f.getAbsolutePath() + getString(R.string.folder_unusable_msg));
                 return;
             case OTHER:
-                alert("Pasta com outros arquivos", f.getAbsolutePath() + "\n\nEla tem arquivos mas não é uma vault do Obsidian. Escolha uma vault existente ou uma pasta vazia.");
+                alert(getString(R.string.folder_other), f.getAbsolutePath() + getString(R.string.folder_other_msg));
                 return;
             case VAULT:
-                confirm("Usar esta vault?", f.getAbsolutePath() + "\n\nEla já tem arquivos. O conteúdo dela será mesclado com o cofre remoto. Na primeira carga o app só baixa do servidor: nada daqui sobe até você liberar.",
-                    "Usar esta vault", () -> setChosen(f, "Vault existente: o conteúdo será mesclado"));
+                confirm(getString(R.string.use_vault), f.getAbsolutePath() + getString(R.string.use_vault_msg),
+                    getString(R.string.use_vault_yes), () -> setChosen(f, getString(R.string.note_existing)));
                 return;
             default:
-                setChosen(f, "Pasta vazia: as notas serão baixadas do servidor");
+                setChosen(f, getString(R.string.note_empty));
         }
     }
 
     private void setChosen(File f, String note) {
         chosen = f.getAbsolutePath();
-        chosenView.setText(Folders.pretty(chosen));
+        chosenView.setText(Folders.pretty(this, chosen));
         chosenHint.setText(note);
         chosenHint.setVisibility(android.view.View.VISIBLE);
     }
@@ -162,8 +162,8 @@ public class VaultActivity extends Ui {
     private void newFolder() {
         File docs = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS);
         TextInputLayout til = new TextInputLayout(this);
-        til.setHint("Nome da pasta");
-        til.setHelperText("Será criada em " + Folders.pretty(docs.getAbsolutePath()));
+        til.setHint(getString(R.string.folder_name));
+        til.setHelperText(getString(R.string.folder_created_in, Folders.pretty(this, docs.getAbsolutePath())));
         TextInputEditText e = new TextInputEditText(til.getContext());
         e.setSingleLine(true);
         til.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_OUTLINE);
@@ -171,19 +171,19 @@ public class VaultActivity extends Ui {
         FrameLayout wrap = new FrameLayout(this);
         wrap.setPadding(dp(24), dp(8), dp(24), 0);
         wrap.addView(til);
-        new MaterialAlertDialogBuilder(this).setTitle("Criar pasta nova").setView(wrap)
-            .setPositiveButton("Criar", (d, w) -> {
+        new MaterialAlertDialogBuilder(this).setTitle(getString(R.string.create_folder_title)).setView(wrap)
+            .setPositiveButton(getString(R.string.create), (d, w) -> {
                 String n = e.getText() == null ? "" : e.getText().toString().trim();
-                if (!Folders.simpleName(n)) { alert("Nome inválido", "Use um nome simples, sem barras e sem começar com ponto."); return; }
+                if (!Folders.simpleName(n)) { alert(getString(R.string.invalid_name), getString(R.string.invalid_name_msg)); return; }
                 File f = new File(docs, n);
-                if (!f.exists() && !f.mkdirs()) { alert("Não deu certo", "Não foi possível criar " + f.getAbsolutePath()); return; }
+                if (!f.exists() && !f.mkdirs()) { alert(getString(R.string.err_title), getString(R.string.mkdir_failed, f.getAbsolutePath())); return; }
                 choose(f);
             })
-            .setNegativeButton("Cancelar", null).show();
+            .setNegativeButton(getString(R.string.cancel), null).show();
     }
 
     private void connect(String vaultId, String path, String device, String password) {
-        work("Conectando ao cofre…", () -> {
+        work(getString(R.string.connecting_vault), () -> {
             new File(path).mkdirs();
             if (!Ob.setup(this, vaultId, path, device.isEmpty() ? Build.MODEL : device, password)) return false;
             Map<String, String> o = new LinkedHashMap<>();
@@ -196,28 +196,28 @@ public class VaultActivity extends Ui {
             SyncService.start(this);
             return true;
         }, ok -> {
-            if (!ok) { alert("Senha necessária", "Este cofre usa criptografia de ponta a ponta. Informe a senha de criptografia e toque em Conectar de novo."); return; }
+            if (!ok) { alert(getString(R.string.password_needed), getString(R.string.password_needed_msg)); return; }
             finish();
         });
     }
 
     private void createRemote() {
-        page("Novo cofre remoto");
-        card("Novo cofre remoto");
-        EditText name = field("Nome do cofre", false);
-        section("Criptografia").setPadding(0, dp(16), 0, 0);
-        RadioGroup enc = radios(new String[]{"Padrão (gerenciada pelo Obsidian)", "Ponta a ponta (só você tem a senha)"}, 1);
-        EditText pw = field("Senha de criptografia", true, "Obrigatória na criptografia de ponta a ponta. Sem ela não há como recuperar o cofre.");
-        EditText reg = field("Região (opcional)", false, "Vazio escolhe automaticamente. Nome inválido é recusado e os válidos aparecem no erro.");
+        page(getString(R.string.new_remote_title));
+        card(getString(R.string.new_remote_title));
+        EditText name = field(getString(R.string.vault_name), false);
+        section(getString(R.string.encryption)).setPadding(0, dp(16), 0, 0);
+        RadioGroup enc = radios(new String[]{getString(R.string.enc_standard), getString(R.string.enc_e2ee)}, 1);
+        EditText pw = field(getString(R.string.enc_password), true, getString(R.string.enc_password_helper));
+        EditText reg = field(getString(R.string.region), false, getString(R.string.region_helper));
         row();
-        button("Criar", v -> {
+        button(getString(R.string.create), v -> {
             String n = name.getText().toString().trim();
             boolean e2ee = sel(enc) == 1;
-            if (n.isEmpty() || (e2ee && pw.getText().length() == 0)) { alert("Faltam dados", "Informe o nome e, se ponta a ponta, a senha."); return; }
-            if (demo()) { alert("Demonstração", "Ações desligadas nesta visualização."); return; }
-            work("Criando…", () -> { Ob.createRemote(this, n, e2ee, pw.getText().toString(), reg.getText().toString().trim()); return true; }, x -> load());
+            if (n.isEmpty() || (e2ee && pw.getText().length() == 0)) { alert(getString(R.string.missing_info), getString(R.string.need_name_pw)); return; }
+            if (demo()) { alert(getString(R.string.demo_title), getString(R.string.demo_disabled)); return; }
+            work(getString(R.string.creating), () -> { Ob.createRemote(this, n, e2ee, pw.getText().toString(), reg.getText().toString().trim()); return true; }, x -> load());
         });
-        textButton("Voltar", v -> load());
+        textButton(getString(R.string.nav_back), v -> load());
         end();
         end();
     }
