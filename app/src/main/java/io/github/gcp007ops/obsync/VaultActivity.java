@@ -32,7 +32,7 @@ public class VaultActivity extends Ui {
         text("Cofre remoto: " + cfg.optString("vaultName") + "\nPasta: " + cfg.optString("vaultPath") + "\nDispositivo: " + cfg.optString("deviceName"));
         button("Desconectar esta vault", v -> confirm("Desconectar?",
             "O sync para e a ligação entre a pasta e o cofre remoto é desfeita. Nenhum arquivo é apagado, nem aqui nem no servidor.", "Desconectar",
-            () -> work("Desconectando…", () -> { SyncService.stop(this); Ob.unlink(this, Prefs.vaultPath(this)); return true; }, x -> {
+            () -> work("Desconectando…", () -> { SyncService.stopAndWait(this); Ob.unlink(this, Prefs.vaultPath(this)); return true; }, x -> {
                 Prefs.setVaultPath(this, ""); Prefs.setStatus(this, "Não configurado", 0, 0); load();
             })));
     }
@@ -55,10 +55,12 @@ public class VaultActivity extends Ui {
         text("Vaults do Obsidian encontradas no armazenamento:");
         String[] lab = new String[locals.size() + 1];
         for (int i = 0; i < locals.size(); i++) lab[i] = locals.get(i).toString();
-        lab[locals.size()] = "Nova pasta em Documents/ (com o nome do cofre)";
+        lab[locals.size()] = "Nova pasta em Documents/:";
         RadioGroup rl = radios(lab, -1);
+        EditText newName = field("Nome da nova pasta", false);
         rv.setOnCheckedChangeListener((g, id) -> {
             String n = vaults.get(sel(g)).optString("name");
+            newName.setText(n);
             for (int i = 0; i < locals.size(); i++) if (locals.get(i).name.equalsIgnoreCase(n)) { rl.check(1000 + i); return; }
             rl.check(1000 + locals.size());
         });
@@ -74,8 +76,16 @@ public class VaultActivity extends Ui {
             int iv = sel(rv), il = sel(rl);
             if (iv < 0 || il < 0) { alert("Falta escolher", "Escolha o cofre remoto e a pasta."); return; }
             JSONObject vault = vaults.get(iv);
-            String path = il < locals.size() ? locals.get(il).path
-                : new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), vault.optString("name")).getAbsolutePath();
+            String path;
+            if (il < locals.size()) path = locals.get(il).path;
+            else {
+                String nn = newName.getText().toString().trim();
+                if (nn.isEmpty() || nn.contains("/") || nn.startsWith(".")) { alert("Nome inválido", "Informe um nome de pasta simples."); return; }
+                File nf = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), nn);
+                String[] inside = nf.list();
+                if (inside != null && inside.length > 0) { alert("Pasta já existe", "Documents/" + nn + " já existe e não está vazia. Escolha-a na lista acima (se for uma vault) ou use outro nome."); return; }
+                path = nf.getAbsolutePath();
+            }
             Runnable go = () -> connect(vault.optString("id"), path, dev.getText().toString().trim(), pw.getText().toString());
             if (CorePlugins.isSyncEnabled(new File(path))) {
                 confirm("Sync do Obsidian ligado nessa vault", "Dois sincronizadores na mesma pasta geram conflitos. Desligar o Sync do Obsidian nela? (Feche o Obsidian antes.)", "Desligar e continuar",
@@ -93,12 +103,12 @@ public class VaultActivity extends Ui {
             o.put("conflict-strategy", "conflict");
             o.put("configs", "");                 // .obsidian fica por conta de cada aparelho
             Ob.setConfig(this, path, o);
-            return true;
-        }, ok -> {
-            if (!ok) { alert("Senha necessária", "Este cofre usa criptografia de ponta a ponta. Informe a senha de criptografia e toque em Conectar de novo."); return; }
             Prefs.setVaultPath(this, path);
             Prefs.setPaused(this, false);
             SyncService.start(this);
+            return true;
+        }, ok -> {
+            if (!ok) { alert("Senha necessária", "Este cofre usa criptografia de ponta a ponta. Informe a senha de criptografia e toque em Conectar de novo."); return; }
             finish();
         });
     }

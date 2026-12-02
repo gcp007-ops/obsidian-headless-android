@@ -56,7 +56,7 @@ public class MainActivity extends Ui {
         boolean paused = Prefs.paused(this);
         button(paused ? "Retomar sync" : "Pausar sync", v -> {
             Prefs.setPaused(this, !paused);
-            if (paused) SyncService.start(this); else SyncService.stop(this);
+            if (paused) SyncService.start(this); else SyncService.pause(this);
             main.postDelayed(this::render, 500);
         });
         button("Reiniciar sync", v -> SyncService.restart(this));
@@ -90,7 +90,8 @@ public class MainActivity extends Ui {
             "A partir de agora as mudanças feitas neste aparelho (inclusive exclusões) vão para o servidor e para os outros aparelhos. Conflitos geram arquivo de conflito, sem perda.",
             "Ativar", () -> work("Gravando…", () -> {
                 Map<String, String> o = new LinkedHashMap<>(); o.put("mode", "bidirectional");
-                Ob.setConfig(this, Prefs.vaultPath(this), o); return true;
-            }, v -> { Prefs.setBidiConfirmed(this, true); SyncService.restart(this); render(); }));
+                Ob.setConfig(this, Prefs.vaultPath(this), o);
+                Prefs.setBidiConfirmed(this, true); SyncService.restart(this); return true;
+            }, v -> render()));
     }
 }

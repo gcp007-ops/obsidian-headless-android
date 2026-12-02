@@ -19,7 +19,7 @@ public class AccountActivity extends Ui {
             String acc = Prefs.account(this);
             text(acc.isEmpty() ? "Conectado." : acc);
             button("Sair da conta", v -> confirm("Sair da conta?", "O sync para neste aparelho até você entrar de novo.", "Sair",
-                () -> work("Saindo…", () -> { SyncService.stop(this); Ob.logout(this); return true; }, x -> {
+                () -> work("Saindo…", () -> { SyncService.stopAndWait(this); Ob.logout(this); return true; }, x -> {
                     Prefs.setAccount(this, ""); Prefs.setStatus(this, "Sem conta", Prefs.lastSynced(this), 0); render(false);
                 })));
             return;

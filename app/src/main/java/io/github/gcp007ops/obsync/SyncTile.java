@@ -14,7 +14,7 @@ public class SyncTile extends TileService {
         if (!Prefs.configured(this)) return;
         boolean pause = !Prefs.paused(this);
         Prefs.setPaused(this, pause);
-        if (pause) SyncService.stop(this); else SyncService.start(this);
+        if (pause) SyncService.pause(this); else SyncService.start(this);
         Prefs.setStatus(this, pause ? "Pausado" : "Iniciando…", Prefs.lastSynced(this), Prefs.restarts(this));
         refresh();
     }

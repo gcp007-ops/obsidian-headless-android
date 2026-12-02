@@ -83,9 +83,12 @@ public class SettingsActivity extends Ui {
             Set<String> cf = checked(cfgBoxes);
             if (!cf.equals(configs)) o.put("configs", String.join(",", cf));
             if (o.isEmpty()) { finish(); return; }
-            Runnable save = () -> work("Gravando…", () -> { Ob.setConfig(this, path, o); return true; }, x -> {
+            Runnable save = () -> work("Gravando…", () -> {
+                Ob.setConfig(this, path, o);
                 if ("bidirectional".equals(o.get("mode"))) Prefs.setBidiConfirmed(this, true);
                 SyncService.restart(this);
+                return true;
+            }, x -> {
                 Toast.makeText(this, "Configuração salva; o sync foi reiniciado.", Toast.LENGTH_SHORT).show();
                 finish();
             });
