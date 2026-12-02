@@ -15,3 +15,6 @@ captures/
 # runtime baixado no aparelho / em testes
 node_modules/
 obsidian-headless-*.tgz
+
+# binários de terceiros copiados no build (Termux), fora do git
+app/src/main/jniLibs/
