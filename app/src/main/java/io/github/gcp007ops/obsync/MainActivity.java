@@ -51,6 +51,8 @@ public class MainActivity extends Ui {
         if (!Prefs.paused(this)) SyncService.start(this);
         String vault = Prefs.vaultPath(this);
         boolean paused = Prefs.paused(this);
+        shownPaused = paused;
+        shownSafety = Prefs.safetyPath(this);
 
         card(null);
         View[] s = statusBlock();
@@ -65,6 +67,18 @@ public class MainActivity extends Ui {
         end();
         end();
 
+        String unsafe = Prefs.safetyPath(this);
+        if (!unsafe.isEmpty()) {
+            card(getString(R.string.safety_card)).setCardBackgroundColor(color(com.google.android.material.R.attr.colorErrorContainer));
+            hint(getString(R.string.safety_hint, unsafe));
+            row();
+            button(getString(R.string.safety_resume), v -> confirm(getString(R.string.safety_resume_confirm), getString(R.string.safety_resume_msg),
+                getString(R.string.resume), () -> { Prefs.setPaused(this, false); SyncService.start(this); main.postDelayed(this::render, 500); }));
+            Intent ob = getPackageManager().getLaunchIntentForPackage(VaultScanner.OBSIDIAN_PKG);
+            if (ob != null) outlined(getString(R.string.row_open_obsidian), v -> startActivity(ob));
+            end();
+            end();
+        }
         if (CorePlugins.isSyncEnabled(new File(vault))) {
             card(getString(R.string.obsync_on_card)).setCardBackgroundColor(color(com.google.android.material.R.attr.colorErrorContainer));
             hint(getString(R.string.obsync_on_hint));
@@ -102,15 +116,22 @@ public class MainActivity extends Ui {
         if (obs != null) listRow(getString(R.string.row_open_obsidian), getString(R.string.row_open_obsidian_sub), v -> startActivity(obs));
         end();
         refresh();
+        main.removeCallbacks(tick);
         main.postDelayed(tick, 2000);
     }
 
+    private boolean shownPaused;
+    private String shownSafety = "";
+
     private void refresh() {
         if (dot == null) return;
+        // pausa ou trava mudaram fora desta tela (serviço, bloco, notificação): redesenha os cartões
+        if (Prefs.paused(this) != shownPaused || !Prefs.safetyPath(this).equals(shownSafety)) { render(); return; }
         Status st = Prefs.status(this);
         boolean paused = Prefs.paused(this);
         int c;
-        if (paused) c = color(com.google.android.material.R.attr.colorOutline);
+        if (st.is(Status.Code.SAFETY) || !Prefs.safetyPath(this).isEmpty()) c = color(androidx.appcompat.R.attr.colorError);
+        else if (paused) c = color(com.google.android.material.R.attr.colorOutline);
         else if (st.is(Status.Code.ERROR) || st.is(Status.Code.WAITING) || st.is(Status.Code.STOPPED)) c = color(androidx.appcompat.R.attr.colorError);
         else if (st.is(Status.Code.SYNCED)) c = 0xFF2E7D32;
         else c = color(androidx.appcompat.R.attr.colorPrimary);

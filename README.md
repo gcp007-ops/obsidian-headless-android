@@ -4,7 +4,7 @@ App Android que mantém uma vault do [Obsidian Sync](https://obsidian.md/sync) s
 
 *Android app that keeps an Obsidian Sync vault synced in the background — no Termux, no need to open Obsidian — by running the official `obsidian-headless` client.*
 
-> **Projeto não oficial**, sem vínculo nem endosso da Obsidian. Exige assinatura ativa do Obsidian Sync. O `obsidian-headless` está em beta aberto e tem issues abertas de exclusão de arquivos remotos: faça backup antes de usar.
+> **Projeto não oficial**, sem vínculo nem endosso da Obsidian. Exige assinatura ativa do Obsidian Sync. O `obsidian-headless` está em beta aberto e tem issues abertas de exclusão indevida de arquivos remotos ([#19](https://github.com/obsidianmd/obsidian-headless/issues/19), [#28](https://github.com/obsidianmd/obsidian-headless/issues/28)): faça backup antes de usar. O app tem uma trava para esse caso: se o motor anunciar a exclusão no servidor de um arquivo que ainda existe no aparelho, o app o derruba antes do envio, pausa o sync e avisa. Exclusões feitas por você, inclusive de pastas inteiras, não são afetadas.
 
 ## Download
 

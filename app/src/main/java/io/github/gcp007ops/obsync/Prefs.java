@@ -13,7 +13,15 @@ final class Prefs {
     static boolean configured(Context c) { return !vaultPath(c).isEmpty(); }
 
     static boolean paused(Context c) { return p(c).getBoolean("paused", false); }
-    static void setPaused(Context c, boolean v) { p(c).edit().putBoolean("paused", v).apply(); }
+    static void setPaused(Context c, boolean v) {
+        SharedPreferences.Editor e = p(c).edit().putBoolean("paused", v);
+        if (!v) e.remove("safetyPath");   // retomar, por qualquer caminho, encerra a pausa de segurança
+        e.apply();
+    }
+
+    /** Arquivo que o motor tentou apagar no servidor embora exista aqui; vazio = sem pausa de segurança. */
+    static String safetyPath(Context c) { return p(c).getString("safetyPath", ""); }
+    static void setSafetyStop(Context c, String path) { p(c).edit().putBoolean("paused", true).putString("safetyPath", path).apply(); }
 
     static boolean bidiConfirmed(Context c) { return p(c).getBoolean("bidiConfirmed", false); }
     static void setBidiConfirmed(Context c, boolean v) { p(c).edit().putBoolean("bidiConfirmed", v).apply(); }

@@ -227,4 +227,13 @@
     <string name="integrity_no_sha512">integrity without sha512</string>
     <string name="integrity_mismatch">package integrity doesn\'t match: %1$s</string>
     <string name="http_error">HTTP %1$d at %2$s</string>
+    <string name="state_safety">Paused for safety</string>
+    <string name="channel_alerts">Alerts</string>
+    <string name="safety_notif_title">Sync paused for safety</string>
+    <string name="safety_notif_text">The engine tried to delete %1$s from the server, but it still exists on this device.</string>
+    <string name="safety_card">Sync paused for safety</string>
+    <string name="safety_hint">The sync engine tried to delete this file from the server even though it still exists on this device:\n\n%1$s\n\nThis matches a known obsidian-headless bug (issues #19 and #28). The engine was stopped before sending the deletion. Check the file in Obsidian\'s version history before resuming. Deleting files or folders yourself never triggers this pause.</string>
+    <string name="safety_resume">Resume sync</string>
+    <string name="safety_resume_confirm">Resume sync?</string>
+    <string name="safety_resume_msg">If the engine tries this again, sync pauses again.</string>
 </resources>

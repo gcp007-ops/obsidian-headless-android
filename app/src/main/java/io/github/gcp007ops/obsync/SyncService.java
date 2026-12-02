@@ -59,7 +59,11 @@ public class SyncService extends Service {
         startForeground(NID, build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         String action = intent == null ? null : intent.getAction();
         if (ACTION_PAUSE.equals(action)) { Prefs.setPaused(this, true); publish(Status.of(Status.Code.PAUSED)); stopSelf(); return START_NOT_STICKY; }
-        if (!Prefs.configured(this) || Prefs.paused(this)) { publish(Status.of(Prefs.paused(this) ? Status.Code.PAUSED : Status.Code.UNCONFIGURED)); stopSelf(); return START_NOT_STICKY; }
+        if (!Prefs.configured(this) || Prefs.paused(this)) {
+            String sp = Prefs.safetyPath(this);
+            publish(!sp.isEmpty() ? Status.of(Status.Code.SAFETY, sp) : Status.of(Prefs.paused(this) ? Status.Code.PAUSED : Status.Code.UNCONFIGURED));
+            stopSelf(); return START_NOT_STICKY;
+        }
         if (ACTION_RESTART.equals(action) && running) { log("restart requested"); restartRequested = true; Process p = proc; new Thread(() -> terminate(p)).start(); return START_STICKY; }
         if (!running) {
             running = true;
@@ -77,7 +81,7 @@ public class SyncService extends Service {
         Process p = proc;
         new Thread(() -> { synchronized (LOCK) { terminate(p); if (current == p) current = null; } }).start();
         if (wl != null && wl.isHeld()) wl.release();
-        if (!state.is(Status.Code.ERROR)) publish(Status.of(Prefs.paused(this) ? Status.Code.PAUSED : Status.Code.STOPPED));
+        if (!state.is(Status.Code.ERROR) && !state.is(Status.Code.SAFETY)) publish(Status.of(Prefs.paused(this) ? Status.Code.PAUSED : Status.Code.STOPPED));
         log("service destroyed");
         super.onDestroy();
     }
@@ -159,11 +163,18 @@ public class SyncService extends Service {
                     lastLine = System.currentTimeMillis();
                     log("ob started");
                     publish(Status.of(Status.Code.CONNECTING));
+                    String unsafe = null;
                     try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
                         String line;
                         while ((line = r.readLine()) != null) {
                             lastLine = System.currentTimeMillis();
                             obLog(line);
+                            String gone = Safety.remoteDeletion(line);
+                            if (gone != null && Safety.stillHere(new File(vault), gone)) {
+                                p.destroyForcibly();   // o ob anuncia antes de enviar: derrubar já evita a exclusão
+                                unsafe = gone;
+                                break;
+                            }
                             LogParser.State s = LogParser.parse(line);
                             if (s == null) continue;
                             switch (s) {
@@ -176,6 +187,7 @@ public class SyncService extends Service {
                     }
                     int rc = p.waitFor();
                     log("ob exited rc=" + rc + " after " + (System.currentTimeMillis() - started) / 1000 + "s");
+                    if (unsafe != null) { safetyStop(unsafe); break; }
                 }
             } catch (Exception e) {
                 log("loop " + e);
@@ -197,6 +209,24 @@ public class SyncService extends Service {
             publish(Status.of(Status.Code.RESTARTING));
             try { Thread.sleep(backoff); } catch (InterruptedException ignored) {}
         }
+    }
+
+    /** Pausa de segurança: grava, avisa com notificação de alta prioridade e encerra o serviço. */
+    private void safetyStop(String path) {
+        log("safety: ob tentou apagar no servidor " + path + ", que existe aqui; sync pausado");
+        Prefs.setSafetyStop(this, path);
+        publish(Status.of(Status.Code.SAFETY, path));
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("alerts", Lang.str(this, R.string.channel_alerts), NotificationManager.IMPORTANCE_HIGH));
+        PendingIntent open = PendingIntent.getActivity(this, 3, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        nm.notify(NID + 1, new Notification.Builder(this, "alerts")
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setContentTitle(Lang.str(this, R.string.safety_notif_title))
+            .setContentText(Lang.str(this, R.string.safety_notif_text, path))
+            .setStyle(new Notification.BigTextStyle().bigText(Lang.str(this, R.string.safety_notif_text, path)))
+            .setContentIntent(open).setAutoCancel(true).build());
+        running = false;
+        stopSelf();
     }
 
     /** Derruba o processo travado (sem saída por SILENCE_MS) ou velho (MAX_AGE_MS); o loop o reinicia. */

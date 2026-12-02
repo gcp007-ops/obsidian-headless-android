@@ -223,4 +223,13 @@
     <string name="integrity_no_sha512">integridade sem sha512</string>
     <string name="integrity_mismatch">integridade do pacote não confere: %1$s</string>
     <string name="http_error">HTTP %1$d em %2$s</string>
+    <string name="state_safety">Pausado por segurança</string>
+    <string name="channel_alerts">Alertas</string>
+    <string name="safety_notif_title">Sync pausado por segurança</string>
+    <string name="safety_notif_text">O motor tentou apagar %1$s no servidor, mas o arquivo ainda existe neste aparelho.</string>
+    <string name="safety_card">Sync pausado por segurança</string>
+    <string name="safety_hint">O motor de sync tentou apagar no servidor este arquivo, que ainda existe neste aparelho:\n\n%1$s\n\nIsso corresponde a um defeito conhecido do obsidian-headless (issues #19 e #28). O motor foi interrompido antes de enviar a exclusão. Confira o arquivo no histórico de versões do Obsidian antes de retomar. Apagar arquivos ou pastas por conta própria nunca aciona esta pausa.</string>
+    <string name="safety_resume">Retomar o sync</string>
+    <string name="safety_resume_confirm">Retomar o sync?</string>
+    <string name="safety_resume_msg">Se o motor tentar de novo, o sync pausa outra vez.</string>
 </resources>

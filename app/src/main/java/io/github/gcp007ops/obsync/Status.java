@@ -12,7 +12,7 @@ final class Status {
     enum Code {
         STOPPED("stopped"), SYNCED("synced"), SYNCING("syncing"), PAUSED("paused"), UNCONFIGURED("unconfigured"),
         CONNECTING("connecting"), RESTARTING("restarting"), STARTING("starting"), NO_ACCOUNT("no_account"),
-        WAITING("waiting"), ERROR("error"), UNKNOWN("unknown");
+        WAITING("waiting"), ERROR("error"), SAFETY("safety"), UNKNOWN("unknown");
         final String id;
         Code(String id) { this.id = id; }
     }
@@ -74,6 +74,7 @@ final class Status {
             case NO_ACCOUNT: return Lang.str(c, R.string.state_no_account);
             case WAITING: return Lang.str(c, R.string.state_waiting_fmt, detail);
             case ERROR: return Lang.str(c, R.string.state_error);
+            case SAFETY: return Lang.str(c, R.string.state_safety);
             default: return Lang.str(c, R.string.state_unknown);
         }
     }
