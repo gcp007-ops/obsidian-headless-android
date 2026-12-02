@@ -8,9 +8,9 @@ App Android que mantém uma vault do [Obsidian Sync](https://obsidian.md/sync) s
 
 ## Estado
 
-Em desenho. Nada utilizável ainda.
+MVP funcionando, em uso diário num Galaxy Tab S9 Ultra (Android 16). Sem release assinada ainda: compile o APK como abaixo.
 
-## O que o app faz (desenho)
+## O que o app faz
 
 1. **Detecção:** encontra o app Obsidian (`md.obsidian`) e as vaults no armazenamento do aparelho (pastas com `.obsidian/`); recusa vault guardada no armazenamento privado do app.
 2. **Runtime embutido:** traz Node.js ≥ 22 e o módulo nativo `better-sqlite3` compilados para Android arm64. O `obsidian-headless` **não é redistribuído** (licença proprietária): é baixado do npm no próprio aparelho, em versão fixada e com integridade conferida.
@@ -20,6 +20,29 @@ Em desenho. Nada utilizável ainda.
 6. **Reversão:** um toque desfaz o vínculo (`sync-unlink`) para voltar ao Sync nativo do app.
 
 O que continua com o usuário: instalar o APK, conceder "acesso a todos os arquivos", isentar o app da otimização de bateria, fazer login e informar a senha de criptografia de ponta a ponta, quando houver.
+
+## O que já foi testado num aparelho real
+
+- carga inicial de ~13.700 arquivos em modo só baixar, depois envio nos dois sentidos;
+- mudança feita no computador chega ao tablet em segundos, e vice-versa, inclusive exclusões;
+- motor derrubado à força volta sozinho; depois de reiniciar o aparelho, o sync volta sozinho no primeiro desbloqueio;
+- seletor de pasta do sistema, criação de pasta, pastas excluídas, tipos de arquivo e categorias de `.obsidian`.
+
+A lista de plugins core ativos (`core-plugins.json`) nunca é sincronizada: ela carrega o liga/desliga do próprio Sync do Obsidian, que precisa ficar desligado neste aparelho e ligado nos outros.
+
+## Compilar e instalar
+
+Requisitos: JDK 21, Android SDK (API 35), `curl`, `shasum` e `tar`.
+
+```sh
+scripts/fetch-runtime.sh        # baixa os pacotes Termux fixados em runtime.lock, confere SHA-256 e monta jniLibs
+./gradlew testDebugUnitTest assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+O runtime (Node.js e bibliotecas) vem dos pacotes do Termux, cada um sob a própria licença; os binários não ficam no git. No primeiro uso o app baixa o `obsidian-headless` do npm e confere a integridade.
+
+Em aparelhos Samsung, coloque o app em Configurações → Bateria → Limites de uso em segundo plano → Apps que nunca entram em suspensão (o app mostra um atalho).
 
 ## Regra de convivência
 

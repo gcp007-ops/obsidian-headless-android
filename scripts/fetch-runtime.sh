@@ -4,7 +4,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MIRROR="${TERMUX_MIRROR:-https://packages-cf.termux.dev/apt/termux-main}"
-CACHE="${CACHE:-/Volumes/Dados/qa-temp/obsidian-headless-android/debs}"
+CACHE="${CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/obsidian-headless-android/debs}"
 WORK="$(mktemp -d "${CACHE%/}/../stage.XXXXXX" 2>/dev/null || mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$CACHE"

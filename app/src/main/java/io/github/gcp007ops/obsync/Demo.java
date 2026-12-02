@@ -7,9 +7,9 @@ final class Demo {
     static final String VAULT = "/storage/emulated/0/Documents/demo-vault";
     private Demo() {}
     static JSONObject remote() throws Exception {
-        return new JSONObject("{\"vaults\":[{\"id\":\"a1\",\"name\":\"ThinkBox\",\"region\":\"Américas\"},{\"id\":\"b2\",\"name\":\"Pessoal\",\"region\":\"Europa\"}],\"shared\":[{\"id\":\"c3\",\"name\":\"Escritório (compartilhado)\"}]}");
+        return new JSONObject("{\"vaults\":[{\"id\":\"a1\",\"name\":\"Notas\",\"region\":\"Américas\"},{\"id\":\"b2\",\"name\":\"Pessoal\",\"region\":\"Europa\"}],\"shared\":[{\"id\":\"c3\",\"name\":\"Escritório (compartilhado)\"}]}");
     }
     static JSONObject config() throws Exception {
-        return new JSONObject("{\"vaultName\":\"ThinkBox\",\"vaultPath\":\"" + VAULT + "\",\"syncMode\":\"pull-only\",\"conflictStrategy\":\"conflict\",\"deviceName\":\"SM-X910\",\"fileTypes\":[\"image\",\"pdf\"],\"configs\":[],\"excludedFolders\":[\"Arquivo\",\"Transitorios/Execucoes\"]}");
+        return new JSONObject("{\"vaultName\":\"Notas\",\"vaultPath\":\"" + VAULT + "\",\"syncMode\":\"pull-only\",\"conflictStrategy\":\"conflict\",\"deviceName\":\"Galaxy Tab\",\"fileTypes\":[\"image\",\"pdf\"],\"configs\":[],\"excludedFolders\":[\"Arquivo\",\"Transitorios/Execucoes\"]}");
     }
 }
